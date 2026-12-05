@@ -1,0 +1,690 @@
+--!strict
+-- ==========================================================
+-- MAXIMA OTIMIZAÇAO | ABERTURA DIRETA (SEM LOADER)
+-- Criador: @thalisson.ths
+-- Escrito: ths
+-- ==========================================================
+
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local localPlayer = Players.LocalPlayer
+
+type FlagEntry = {
+	flagName: string,
+	onValue: string,
+	offValue: string,
+	label: string,
+}
+
+type SavedSkyState = {
+	SkyParent: Instance?,
+	SunTextureId: string?,
+	MoonTextureId: string?,
+	CelestialBodiesShown: boolean?,
+	SkyboxFt: string?,
+	SkyboxBk: string?,
+	SkyboxLf: string?,
+	SkyboxRt: string?,
+	SkyboxUp: string?,
+	SkyboxDn: string?,
+	Ambient: Color3,
+	OutdoorAmbient: Color3,
+	FogColor: Color3,
+	FogEnd: number,
+	Brightness: number,
+	GlobalShadows: boolean,
+	EnvironmentDiffuseScale: number,
+	EnvironmentSpecularScale: number,
+}
+
+type BoostSettings = {
+	bruteMode: boolean,
+	noShadows: boolean,
+	graySky: boolean,
+	clearSparksAndFx: boolean,
+	removeObjectTextures: boolean,
+	optimizeTerrain: boolean,
+	cullDistantParts: boolean,
+	cullDistance: number,
+	batchSize: number,
+	showFps: boolean,
+	flags: { [string]: boolean },
+}
+
+local FLAG_LIST: { FlagEntry } = {
+	{
+		flagName = "DFIntTaskSchedulerTargetFps",
+		onValue = "240",
+		offValue = "60",
+		label = "FLAG: FPS ALVO 240",
+	},
+	{
+		flagName = "FFlagDebugForceFutureIsBrightPhase3",
+		onValue = "False",
+		offValue = "True",
+		label = "FLAG: DESLIGAR FUTURE BRIGHT",
+	},
+	{
+		flagName = "FFlagDebugForceFSMCPState",
+		onValue = "False",
+		offValue = "True",
+		label = "FLAG: FSMCP STATE OFF",
+	},
+}
+
+local defaultFlags: { [string]: boolean } = {}
+for _, entry in ipairs(FLAG_LIST) do
+	defaultFlags[entry.flagName] = true
+end
+
+local settings: BoostSettings = {
+	bruteMode = true,
+	noShadows = true,
+	graySky = false,
+	clearSparksAndFx = true,
+	removeObjectTextures = true,
+	optimizeTerrain = true,
+	cullDistantParts = false,
+	cullDistance = 420,
+	batchSize = 400,
+	showFps = true,
+	flags = defaultFlags,
+}
+
+local function getGuiParent(): Instance
+	local ok, hui = pcall(function(): Instance
+		local env = (type((getgenv :: any) and getgenv().getgenv) == "function" and getgenv()) or (getfenv() :: any)
+		local fn = env.gethui
+		return if type(fn) == "function" then fn() else CoreGui
+	end)
+	if ok and typeof(hui) == "Instance" then
+		return hui
+	end
+	return localPlayer:WaitForChild("PlayerGui")
+end
+
+local guiParent = getGuiParent()
+for _, oldName in ipairs({ "MaximaOtimizacaoGui", "MaximaOtimizacaoLoaderGui", "CorraOuMorraFpsGui" }) do
+	local existingGui = guiParent:FindFirstChild(oldName)
+	if existingGui then
+		pcall(function()
+			existingGui:Destroy()
+		end)
+	end
+end
+
+local function getSetFFlag(): ((string, string) -> ())?
+	local env = (type((getgenv :: any) and getgenv().getgenv) == "function" and getgenv()) or (getfenv() :: any)
+	local fn = env.setfflag
+	if type(fn) == "function" then
+		return fn :: (string, string) -> ()
+	end
+	return nil
+end
+
+local warnedNoFFlag = false
+local function applySingleFlag(entry: FlagEntry, enabled: boolean)
+	local setFlagFn = getSetFFlag()
+	if not setFlagFn then
+		if not warnedNoFFlag then
+			warnedNoFFlag = true
+			warn("[Maxima Otimizacao] setfflag nao disponivel neste executor.")
+		end
+		return
+	end
+	local val = if enabled then entry.onValue else entry.offValue
+	pcall(function()
+		setFlagFn(entry.flagName, val)
+	end)
+end
+
+local function applyAllActiveFlags()
+	for _, entry in ipairs(FLAG_LIST) do
+		applySingleFlag(entry, settings.flags[entry.flagName] == true)
+	end
+end
+
+-- [ PAINEL PRINCIPAL COM ABERTURA IMEDIATA ]
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MaximaOtimizacaoGui"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.DisplayOrder = 999
+screenGui.Parent = guiParent
+
+local fullSize = UDim2.fromOffset(265, 372)
+local minimizedSize = UDim2.fromOffset(265, 44)
+local isMinimized = false
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = fullSize
+mainFrame.Position = UDim2.new(0.04, 0, 0.14, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Visible = true
+mainFrame.Parent = screenGui
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(0, 220, 140)
+stroke.Thickness = 2
+stroke.Parent = mainFrame
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 10)
+
+local titleLbl = Instance.new("TextLabel")
+titleLbl.Size = UDim2.new(1, -125, 0, 22)
+titleLbl.Position = UDim2.new(0, 8, 0, 2)
+titleLbl.BackgroundTransparency = 1
+titleLbl.Text = "MAXIMA OTIMIZACAO"
+titleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLbl.TextSize = 10
+titleLbl.Font = Enum.Font.GothamBold
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.Parent = mainFrame
+
+local subCreditsLbl = Instance.new("TextLabel")
+subCreditsLbl.Size = UDim2.new(1, -125, 0, 12)
+subCreditsLbl.Position = UDim2.new(0, 8, 0, 22)
+subCreditsLbl.BackgroundTransparency = 1
+subCreditsLbl.Text = "@thalisson.ths | ths"
+subCreditsLbl.TextColor3 = Color3.fromRGB(130, 140, 155)
+subCreditsLbl.TextSize = 8
+subCreditsLbl.Font = Enum.Font.Gotham
+subCreditsLbl.TextXAlignment = Enum.TextXAlignment.Left
+subCreditsLbl.Parent = mainFrame
+
+local fpsLbl = Instance.new("TextLabel")
+fpsLbl.Size = UDim2.fromOffset(52, 18)
+fpsLbl.Position = UDim2.new(1, -112, 0, 8)
+fpsLbl.BackgroundTransparency = 1
+fpsLbl.Text = "FPS: --"
+fpsLbl.TextColor3 = Color3.fromRGB(0, 255, 130)
+fpsLbl.TextSize = 9
+fpsLbl.Font = Enum.Font.GothamBold
+fpsLbl.TextXAlignment = Enum.TextXAlignment.Right
+fpsLbl.Parent = mainFrame
+
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.fromOffset(22, 22)
+minBtn.Position = UDim2.new(1, -54, 0, 6)
+minBtn.BackgroundColor3 = Color3.fromRGB(40, 42, 52)
+minBtn.Font = Enum.Font.GothamBold
+minBtn.TextSize = 12
+minBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+minBtn.Text = "-"
+minBtn.Parent = mainFrame
+Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 6)
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.fromOffset(22, 22)
+closeBtn.Position = UDim2.new(1, -28, 0, 6)
+closeBtn.BackgroundColor3 = Color3.fromRGB(175, 45, 55)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 10
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.Text = "X"
+closeBtn.Parent = mainFrame
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+
+local scrollFrame = Instance.new("ScrollingFrame")
+scrollFrame.Size = UDim2.new(1, -12, 1, -58)
+scrollFrame.Position = UDim2.new(0, 6, 0, 38)
+scrollFrame.BackgroundTransparency = 1
+scrollFrame.BorderSizePixel = 0
+scrollFrame.ScrollBarThickness = 2
+scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 560)
+scrollFrame.Parent = mainFrame
+
+local footerLbl = Instance.new("TextLabel")
+footerLbl.Size = UDim2.new(1, -12, 0, 16)
+footerLbl.Position = UDim2.new(0, 6, 1, -18)
+footerLbl.BackgroundTransparency = 1
+footerLbl.Text = "MAXIMA OTIMIZACAO - Criador: @thalisson.ths | Escrito: ths"
+footerLbl.TextColor3 = Color3.fromRGB(125, 135, 150)
+footerLbl.TextSize = 7
+footerLbl.Font = Enum.Font.Gotham
+footerLbl.Parent = mainFrame
+
+local layout = Instance.new("UIListLayout")
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Padding = UDim.new(0, 6)
+layout.Parent = scrollFrame
+
+layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+	scrollFrame.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
+end)
+
+minBtn.MouseButton1Click:Connect(function()
+	isMinimized = not isMinimized
+	scrollFrame.Visible = not isMinimized
+	footerLbl.Visible = not isMinimized
+	minBtn.Text = if isMinimized then "+" else "-"
+	mainFrame.Size = if isMinimized then minimizedSize else fullSize
+end)
+
+local connections: { RBXScriptConnection } = {}
+local isClosed = false
+
+closeBtn.MouseButton1Click:Connect(function()
+	isClosed = true
+	for _, conn in ipairs(connections) do
+		pcall(function()
+			conn:Disconnect()
+		end)
+	end
+	table.clear(connections)
+	pcall(function()
+		screenGui:Destroy()
+	end)
+end)
+
+local visited: { [Instance]: boolean } = {}
+local savedSky: SavedSkyState? = nil
+local flatSkyObj: Sky? = nil
+local culledParts: { [BasePart]: number } = {}
+local allParts: { BasePart } = {}
+local cursor = 1
+
+local function isOwnCharacter(inst: Instance): boolean
+	local myChar = localPlayer.Character
+	return myChar ~= nil and inst:IsDescendantOf(myChar)
+end
+
+local function isAnyCharacter(inst: Instance): boolean
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Character and inst:IsDescendantOf(p.Character) then
+			return true
+		end
+	end
+	return false
+end
+
+local function applyLightingBrute()
+	Lighting.GlobalShadows = false
+	Lighting.FogEnd = 999999
+	for _, child in ipairs(Lighting:GetChildren()) do
+		if child:IsA("PostEffect") or child:IsA("Atmosphere") then
+			(child :: any).Enabled = false
+		end
+	end
+end
+
+local function applyTerrainBrute()
+	local terrain = Workspace:FindFirstChildOfClass("Terrain")
+	if not terrain then
+		return
+	end
+	terrain.WaterWaveSize = 0
+	terrain.WaterWaveSpeed = 0
+	terrain.WaterReflectance = 0
+	terrain.WaterTransparency = 0.35
+	pcall(function()
+		(terrain :: any).Decoration = false
+	end)
+end
+
+local function applyFlatSky()
+	if not savedSky then
+		local existingSky = Lighting:FindFirstChildOfClass("Sky")
+		savedSky = {
+			SkyParent = existingSky and existingSky.Parent or nil,
+			SunTextureId = if existingSky then existingSky.SunTextureId else nil,
+			MoonTextureId = if existingSky then existingSky.MoonTextureId else nil,
+			CelestialBodiesShown = if existingSky then existingSky.CelestialBodiesShown else nil,
+			SkyboxFt = if existingSky then existingSky.SkyboxFt else nil,
+			SkyboxBk = if existingSky then existingSky.SkyboxBk else nil,
+			SkyboxLf = if existingSky then existingSky.SkyboxLf else nil,
+			SkyboxRt = if existingSky then existingSky.SkyboxRt else nil,
+			SkyboxUp = if existingSky then existingSky.SkyboxUp else nil,
+			SkyboxDn = if existingSky then existingSky.SkyboxDn else nil,
+			Ambient = Lighting.Ambient,
+			OutdoorAmbient = Lighting.OutdoorAmbient,
+			FogColor = Lighting.FogColor,
+			FogEnd = Lighting.FogEnd,
+			Brightness = Lighting.Brightness,
+			GlobalShadows = Lighting.GlobalShadows,
+			EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
+			EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
+		}
+		if existingSky then
+			existingSky.Parent = nil
+		end
+	end
+
+	for _, child in ipairs(Lighting:GetChildren()) do
+		if child:IsA("Atmosphere") then
+			child.Parent = nil
+		end
+	end
+
+	if not flatSkyObj or not flatSkyObj.Parent then
+		local sky = Instance.new("Sky")
+		sky.Name = "MaximaOtimizacaoFlatSky"
+		sky.CelestialBodiesShown = false
+		sky.SunTextureId = ""
+		sky.MoonTextureId = ""
+		sky.SkyboxFt = ""
+		sky.SkyboxBk = ""
+		sky.SkyboxLf = ""
+		sky.SkyboxRt = ""
+		sky.SkyboxUp = ""
+		sky.SkyboxDn = ""
+		sky.Parent = Lighting
+		flatSkyObj = sky
+	end
+
+	local flatGray = Color3.fromRGB(145, 148, 152)
+	Lighting.EnvironmentDiffuseScale = 0
+	Lighting.EnvironmentSpecularScale = 0
+	Lighting.Ambient = flatGray
+	Lighting.OutdoorAmbient = flatGray
+	Lighting.FogColor = flatGray
+	Lighting.FogEnd = 100000
+end
+
+local function restoreFlatSky()
+	if flatSkyObj then
+		flatSkyObj:Destroy()
+		flatSkyObj = nil
+	end
+	if savedSky then
+		local snap = savedSky
+		savedSky = nil
+		Lighting.EnvironmentDiffuseScale = snap.EnvironmentDiffuseScale
+		Lighting.EnvironmentSpecularScale = snap.EnvironmentSpecularScale
+		Lighting.Ambient = snap.Ambient
+		Lighting.OutdoorAmbient = snap.OutdoorAmbient
+		Lighting.FogColor = snap.FogColor
+		Lighting.FogEnd = snap.FogEnd
+		Lighting.Brightness = snap.Brightness
+		Lighting.GlobalShadows = snap.GlobalShadows
+		if snap.SkyParent then
+			local sky = Instance.new("Sky")
+			sky.CelestialBodiesShown = snap.CelestialBodiesShown or false
+			sky.SunTextureId = snap.SunTextureId or ""
+			sky.MoonTextureId = snap.MoonTextureId or ""
+			sky.SkyboxFt = snap.SkyboxFt or ""
+			sky.SkyboxBk = snap.SkyboxBk or ""
+			sky.SkyboxLf = snap.SkyboxLf or ""
+			sky.SkyboxRt = snap.SkyboxRt or ""
+			sky.SkyboxUp = snap.SkyboxUp or ""
+			sky.SkyboxDn = snap.SkyboxDn or ""
+			sky.Parent = snap.SkyParent
+		end
+	end
+end
+
+local function optimizeInstanceBrute(obj: Instance)
+	if isClosed or visited[obj] then
+		return
+	end
+	if isOwnCharacter(obj) then
+		return
+	end
+	visited[obj] = true
+
+	if obj:IsA("BasePart") then
+		if settings.noShadows then
+			obj.CastShadow = false
+		end
+		if settings.bruteMode and not isAnyCharacter(obj) then
+			obj.Material = Enum.Material.SmoothPlastic
+			obj.Reflectance = 0
+		end
+		if settings.removeObjectTextures and obj:IsA("MeshPart") then
+			obj.TextureID = ""
+		end
+		if settings.cullDistantParts and not isAnyCharacter(obj) then
+			table.insert(allParts, obj)
+		end
+	elseif obj:IsA("SpecialMesh") and settings.removeObjectTextures then
+		obj.TextureId = ""
+	elseif obj:IsA("SurfaceAppearance") and settings.removeObjectTextures then
+		obj.Parent = nil
+	elseif (obj:IsA("Decal") or obj:IsA("Texture")) and settings.removeObjectTextures then
+		obj.Transparency = 1
+	elseif (obj:IsA("PointLight") or obj:IsA("SpotLight") or obj:IsA("SurfaceLight")) and settings.noShadows then
+		obj.Shadows = false
+	elseif settings.clearSparksAndFx and (
+		obj:IsA("Sparkles")
+		or obj:IsA("ParticleEmitter")
+		or obj:IsA("Smoke")
+		or obj:IsA("Fire")
+		or obj:IsA("Trail")
+		or obj:IsA("Beam")
+	) then
+		(obj :: any).Enabled = false
+		if obj:IsA("ParticleEmitter") then
+			obj.Rate = 0
+			obj:Clear()
+		end
+	end
+end
+
+local function runBruteSweep()
+	if isClosed then
+		return
+	end
+	table.clear(allParts)
+	cursor = 1
+
+	if settings.bruteMode then
+		applyLightingBrute()
+	end
+	if settings.optimizeTerrain then
+		applyTerrainBrute()
+	end
+	if settings.graySky then
+		applyFlatSky()
+	end
+
+	local descendants = Workspace:GetDescendants()
+	for i = 1, #descendants do
+		if isClosed then
+			return
+		end
+		optimizeInstanceBrute(descendants[i])
+		if i % 800 == 0 then
+			task.wait()
+		end
+	end
+end
+
+local function restoreCulledParts()
+	for part, oldMod in pairs(culledParts) do
+		if part and part.Parent then
+			part.LocalTransparencyModifier = oldMod
+		end
+	end
+	table.clear(culledParts)
+end
+
+local function makeToggle(text: string, getter: () -> boolean, onChange: (boolean) -> ())
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -4, 0, 25)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 9
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Parent = scrollFrame
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+	local function refresh()
+		local active = getter()
+		btn.BackgroundColor3 = if active then Color3.fromRGB(25, 165, 95) else Color3.fromRGB(42, 42, 50)
+		btn.Text = text .. (if active then ": [ ON ]" else ": [ OFF ]")
+	end
+	refresh()
+
+	btn.MouseButton1Click:Connect(function()
+		onChange(not getter())
+		refresh()
+	end)
+end
+
+makeToggle("MODO BRUTO (SEM PESO)", function() return settings.bruteMode end, function(v)
+	settings.bruteMode = v
+	table.clear(visited)
+	if v then
+		runBruteSweep()
+	end
+end)
+
+makeToggle("SEM SOMBRAS / LUZES", function() return settings.noShadows end, function(v)
+	settings.noShadows = v
+	Lighting.GlobalShadows = not v
+	table.clear(visited)
+	if v then
+		runBruteSweep()
+	end
+end)
+
+makeToggle("SEM TEXTURA (OBJETOS)", function() return settings.removeObjectTextures end, function(v)
+	settings.removeObjectTextures = v
+	table.clear(visited)
+	if v then
+		runBruteSweep()
+	end
+end)
+
+makeToggle("OTIMIZAR TERRENO", function() return settings.optimizeTerrain end, function(v)
+	settings.optimizeTerrain = v
+	if v then
+		applyTerrainBrute()
+	end
+end)
+
+makeToggle("CEU SEM TEXTURA", function() return settings.graySky end, function(v)
+	settings.graySky = v
+	if v then
+		applyFlatSky()
+	else
+		restoreFlatSky()
+	end
+end)
+
+makeToggle("SEM FAISCAS / FX", function() return settings.clearSparksAndFx end, function(v)
+	settings.clearSparksAndFx = v
+	table.clear(visited)
+	if v then
+		runBruteSweep()
+	end
+end)
+
+makeToggle("CULL DISTANCIA (LOTE)", function() return settings.cullDistantParts end, function(v)
+	settings.cullDistantParts = v
+	if not v then
+		restoreCulledParts()
+	end
+end)
+
+makeToggle("CONTADOR FPS", function() return settings.showFps end, function(v)
+	settings.showFps = v
+	fpsLbl.Visible = v
+end)
+
+for _, entry in ipairs(FLAG_LIST) do
+	makeToggle(entry.label, function()
+		return settings.flags[entry.flagName] == true
+	end, function(v: boolean)
+		settings.flags[entry.flagName] = v
+		applySingleFlag(entry, v)
+	end)
+end
+
+local applyNowBtn = Instance.new("TextButton")
+applyNowBtn.Size = UDim2.new(1, -4, 0, 28)
+applyNowBtn.BackgroundColor3 = Color3.fromRGB(65, 95, 220)
+applyNowBtn.Font = Enum.Font.GothamBold
+applyNowBtn.TextSize = 9
+applyNowBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+applyNowBtn.Text = "LIMPAR TUDO AGORA (BRUTO)"
+applyNowBtn.Parent = scrollFrame
+Instance.new("UICorner", applyNowBtn).CornerRadius = UDim.new(0, 6)
+
+applyNowBtn.MouseButton1Click:Connect(function()
+	applyAllActiveFlags()
+	table.clear(visited)
+	runBruteSweep()
+end)
+
+table.insert(connections, Workspace.DescendantAdded:Connect(function(desc: Instance)
+	if isClosed then
+		return
+	end
+	task.defer(function()
+		if not isClosed then
+			optimizeInstanceBrute(desc)
+		end
+	end)
+end))
+
+task.spawn(function()
+	applyAllActiveFlags()
+	runBruteSweep()
+end)
+
+local fpsAcc = 0
+local fpsFrames = 0
+local scanTimer = 0
+
+table.insert(connections, RunService.Heartbeat:Connect(function(dt: number)
+	if isClosed then
+		return
+	end
+
+	fpsFrames += 1
+	fpsAcc += dt
+	if fpsAcc >= 0.5 then
+		fpsLbl.Visible = settings.showFps
+		if settings.showFps then
+			fpsLbl.Text = string.format("FPS: %d", math.floor(fpsFrames / fpsAcc + 0.5))
+		end
+		fpsFrames = 0
+		fpsAcc = 0
+	end
+
+	scanTimer += dt
+	if scanTimer >= 15 then
+		scanTimer = 0
+		runBruteSweep()
+	end
+
+	if not settings.cullDistantParts then
+		return
+	end
+
+	local cam = Workspace.CurrentCamera
+	if not cam or #allParts == 0 then
+		return
+	end
+
+	local origin = cam.CFrame.Position
+	local limit = settings.cullDistance
+	local showLimit = limit * 0.85
+	local stop = math.min(#allParts, cursor + settings.batchSize - 1)
+
+	for i = cursor, stop do
+		local part = allParts[i]
+		if part and part.Parent then
+			local dist = (part.Position - origin).Magnitude
+			local isCulled = culledParts[part] ~= nil
+			if not isCulled and dist > limit then
+				culledParts[part] = part.LocalTransparencyModifier
+				part.LocalTransparencyModifier = 1
+			elseif isCulled and dist <= showLimit then
+				local oldMod = culledParts[part]
+				culledParts[part] = nil
+				part.LocalTransparencyModifier = oldMod
+			end
+		end
+	end
+
+	cursor = if stop >= #allParts then 1 else (stop + 1)
+end))
+
+print("[Maxima Otimizacao] Abertura direta sem loader ativa - Criador: @thalisson.ths | Escrito: ths")
