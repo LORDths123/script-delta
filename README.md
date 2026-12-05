@@ -6,11 +6,7 @@ Repositório dedicado a scripts em Lua otimizados para uso no executor Delta em 
 ​Tem alguma sugestão de melhoria, quer dar uma ideia para um novo script ou encontrou algum bug/problema?
 
 ​Abra uma Issue aqui mesmo no repositório do GitHub relatando o que aconteceu ou o que gostaria de ver nos próximosupdates!
-
-
-
-loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/SilentAim%20HK.lua"))()
-
+___________________________________________________________________
 Como funciona o SilentAim HK.lua
 ​Serviços e ambiente (Players, Workspace, RunService, UserInputService, CoreGui): pega os serviços principais do jogo e resolve onde colocar a interface (getUiParent() tenta gethui() ou CoreGui, com fallback para PlayerGui).
 ​Estado central (state): guarda as opções ativas (silentEnabled, fovEnabled, espEnabled, wallCheck, ignoreTeam, fovRadius, fovMin, fovMax, fovStep, prediction, maxRange, targetPart, colorIndex, panelOpen) para você ligar/desligar ou ajustar sem recarregar tudo.
