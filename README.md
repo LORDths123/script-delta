@@ -1,4 +1,3 @@
----
 
 ## Suporte e Sugestões
 
@@ -17,7 +16,6 @@ Próxima atualização: não tenho data ainda.
 
 Obrigada por dar uma olhada nesse repositório!
 
----
 
 
 
