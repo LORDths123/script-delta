@@ -10,7 +10,7 @@ Coleção de scripts universais em Lua para executores, feita por hobby, curiosi
 
 * **Universal Utilitários** (`universal Utilitári.lua`) - Ferramentas utilitárias universais.
 * **SilentAim HK** (`SilentAim HK.lua`) - Script focado em assistência de mira.
-* **Maxima Otimização** (`Maxima Otimização`) - Ajustes voltados para desempenho e fluidez.
+* **Maxima Otimização** (`Maxima Otimização.lua`) - Ajustes voltados para desempenho e fluidez.
 * **Corra ou Morra!** (`Corra ou Morra!.lua`) - Script dedicado ao modo de jogo.
 * **Aimbot Lite v55** (`Aimbot Lite v55`) - Versão leve de aimbot
 
@@ -58,7 +58,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-del
 `3. Maxima Otimização:`
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/Maxima%20Otimiza%C3%A7%C3%A3o", true))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/Maxima%20Otimiza%C3%A7%C3%A3o.lua"))()
 
 ```
 ##
