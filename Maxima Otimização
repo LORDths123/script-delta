@@ -1,690 +1,438 @@
---!strict
--- ==========================================================
--- MAXIMA OTIMIZAÇAO | ABERTURA DIRETA (SEM LOADER)
--- Criador: @thalisson.ths
--- Escrito: ths
--- ==========================================================
+--[[
+	WARNING: Heads up! This script has not been verified by ScriptBlox. Use at your own risk!
+]]
+--[[
+	IA DEX  — Intro / Motion Graphics v7
+	LocalScript de introdução animada (estilo vídeo) — Tema Black & White
+]]
 
-local CoreGui = game:GetService("CoreGui")
-local Lighting = game:GetService("Lighting")
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
+
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local localPlayer = Players.LocalPlayer
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
 
-type FlagEntry = {
-	flagName: string,
-	onValue: string,
-	offValue: string,
-	label: string,
-}
+-- ================= BLUR CINEMATOGRÁFICO =================
 
-type SavedSkyState = {
-	SkyParent: Instance?,
-	SunTextureId: string?,
-	MoonTextureId: string?,
-	CelestialBodiesShown: boolean?,
-	SkyboxFt: string?,
-	SkyboxBk: string?,
-	SkyboxLf: string?,
-	SkyboxRt: string?,
-	SkyboxUp: string?,
-	SkyboxDn: string?,
-	Ambient: Color3,
-	OutdoorAmbient: Color3,
-	FogColor: Color3,
-	FogEnd: number,
-	Brightness: number,
-	GlobalShadows: boolean,
-	EnvironmentDiffuseScale: number,
-	EnvironmentSpecularScale: number,
-}
+local blur = Instance.new("BlurEffect")
+blur.Name = "DexIntroBlur"
+blur.Size = 28
+blur.Parent = Lighting
 
-type BoostSettings = {
-	bruteMode: boolean,
-	noShadows: boolean,
-	graySky: boolean,
-	clearSparksAndFx: boolean,
-	removeObjectTextures: boolean,
-	optimizeTerrain: boolean,
-	cullDistantParts: boolean,
-	cullDistance: number,
-	batchSize: number,
-	showFps: boolean,
-	flags: { [string]: boolean },
-}
+-- ================= INTERFACE =================
 
-local FLAG_LIST: { FlagEntry } = {
-	{
-		flagName = "DFIntTaskSchedulerTargetFps",
-		onValue = "240",
-		offValue = "60",
-		label = "FLAG: FPS ALVO 240",
-	},
-	{
-		flagName = "FFlagDebugForceFutureIsBrightPhase3",
-		onValue = "False",
-		offValue = "True",
-		label = "FLAG: DESLIGAR FUTURE BRIGHT",
-	},
-	{
-		flagName = "FFlagDebugForceFSMCPState",
-		onValue = "False",
-		offValue = "True",
-		label = "FLAG: FSMCP STATE OFF",
-	},
-}
-
-local defaultFlags: { [string]: boolean } = {}
-for _, entry in ipairs(FLAG_LIST) do
-	defaultFlags[entry.flagName] = true
-end
-
-local settings: BoostSettings = {
-	bruteMode = true,
-	noShadows = true,
-	graySky = false,
-	clearSparksAndFx = true,
-	removeObjectTextures = true,
-	optimizeTerrain = true,
-	cullDistantParts = false,
-	cullDistance = 420,
-	batchSize = 400,
-	showFps = true,
-	flags = defaultFlags,
-}
-
-local function getGuiParent(): Instance
-	local ok, hui = pcall(function(): Instance
-		local env = (type((getgenv :: any) and getgenv().getgenv) == "function" and getgenv()) or (getfenv() :: any)
-		local fn = env.gethui
-		return if type(fn) == "function" then fn() else CoreGui
-	end)
-	if ok and typeof(hui) == "Instance" then
-		return hui
-	end
-	return localPlayer:WaitForChild("PlayerGui")
-end
-
-local guiParent = getGuiParent()
-for _, oldName in ipairs({ "MaximaOtimizacaoGui", "MaximaOtimizacaoLoaderGui", "CorraOuMorraFpsGui" }) do
-	local existingGui = guiParent:FindFirstChild(oldName)
-	if existingGui then
-		pcall(function()
-			existingGui:Destroy()
-		end)
-	end
-end
-
-local function getSetFFlag(): ((string, string) -> ())?
-	local env = (type((getgenv :: any) and getgenv().getgenv) == "function" and getgenv()) or (getfenv() :: any)
-	local fn = env.setfflag
-	if type(fn) == "function" then
-		return fn :: (string, string) -> ()
-	end
-	return nil
-end
-
-local warnedNoFFlag = false
-local function applySingleFlag(entry: FlagEntry, enabled: boolean)
-	local setFlagFn = getSetFFlag()
-	if not setFlagFn then
-		if not warnedNoFFlag then
-			warnedNoFFlag = true
-			warn("[Maxima Otimizacao] setfflag nao disponivel neste executor.")
-		end
-		return
-	end
-	local val = if enabled then entry.onValue else entry.offValue
-	pcall(function()
-		setFlagFn(entry.flagName, val)
-	end)
-end
-
-local function applyAllActiveFlags()
-	for _, entry in ipairs(FLAG_LIST) do
-		applySingleFlag(entry, settings.flags[entry.flagName] == true)
-	end
-end
-
--- [ PAINEL PRINCIPAL COM ABERTURA IMEDIATA ]
 local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "MaximaOtimizacaoGui"
-screenGui.ResetOnSpawn = false
+screenGui.Name = "DexIntroGui"
 screenGui.IgnoreGuiInset = true
-screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.ResetOnSpawn = false
 screenGui.DisplayOrder = 999
-screenGui.Parent = guiParent
+screenGui.Parent = playerGui
 
-local fullSize = UDim2.fromOffset(265, 372)
-local minimizedSize = UDim2.fromOffset(265, 44)
-local isMinimized = false
+local background = Instance.new("Frame")
+background.Size = UDim2.new(1, 0, 1, 0)
+background.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+background.BackgroundTransparency = 1
+background.BorderSizePixel = 0
+background.ZIndex = 1
+background.Parent = screenGui
 
-local mainFrame = Instance.new("Frame")
-mainFrame.Size = fullSize
-mainFrame.Position = UDim2.new(0.04, 0, 0.14, 0)
-mainFrame.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
-mainFrame.Active = true
-mainFrame.Draggable = true
-mainFrame.Visible = true
-mainFrame.Parent = screenGui
+local dot = Instance.new("Frame")
+dot.AnchorPoint = Vector2.new(0.5, 0.5)
+dot.Size = UDim2.new(0, 14, 0, 14)
+dot.Position = UDim2.new(0.5, 0, 0.46, 0)
+dot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+dot.BackgroundTransparency = 1
+dot.BorderSizePixel = 0
+dot.ZIndex = 2
+dot.Parent = screenGui
 
-local stroke = Instance.new("UIStroke")
-stroke.Color = Color3.fromRGB(0, 220, 140)
-stroke.Thickness = 2
-stroke.Parent = mainFrame
-Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 10)
+local dotCorner = Instance.new("UICorner")
+dotCorner.CornerRadius = UDim.new(1, 0)
+dotCorner.Parent = dot
 
-local titleLbl = Instance.new("TextLabel")
-titleLbl.Size = UDim2.new(1, -125, 0, 22)
-titleLbl.Position = UDim2.new(0, 8, 0, 2)
-titleLbl.BackgroundTransparency = 1
-titleLbl.Text = "MAXIMA OTIMIZACAO"
-titleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-titleLbl.TextSize = 10
-titleLbl.Font = Enum.Font.GothamBold
-titleLbl.TextXAlignment = Enum.TextXAlignment.Left
-titleLbl.Parent = mainFrame
+local ring = Instance.new("Frame")
+ring.AnchorPoint = Vector2.new(0.5, 0.5)
+ring.Size = UDim2.new(0, 130, 0, 130)
+ring.Position = UDim2.new(0.5, 0, 0.46, 0)
+ring.BackgroundTransparency = 1
+ring.ZIndex = 2
+ring.Parent = screenGui
 
-local subCreditsLbl = Instance.new("TextLabel")
-subCreditsLbl.Size = UDim2.new(1, -125, 0, 12)
-subCreditsLbl.Position = UDim2.new(0, 8, 0, 22)
-subCreditsLbl.BackgroundTransparency = 1
-subCreditsLbl.Text = "@thalisson.ths | ths"
-subCreditsLbl.TextColor3 = Color3.fromRGB(130, 140, 155)
-subCreditsLbl.TextSize = 8
-subCreditsLbl.Font = Enum.Font.Gotham
-subCreditsLbl.TextXAlignment = Enum.TextXAlignment.Left
-subCreditsLbl.Parent = mainFrame
+local ringCorner = Instance.new("UICorner")
+ringCorner.CornerRadius = UDim.new(1, 0)
+ringCorner.Parent = ring
 
-local fpsLbl = Instance.new("TextLabel")
-fpsLbl.Size = UDim2.fromOffset(52, 18)
-fpsLbl.Position = UDim2.new(1, -112, 0, 8)
-fpsLbl.BackgroundTransparency = 1
-fpsLbl.Text = "FPS: --"
-fpsLbl.TextColor3 = Color3.fromRGB(0, 255, 130)
-fpsLbl.TextSize = 9
-fpsLbl.Font = Enum.Font.GothamBold
-fpsLbl.TextXAlignment = Enum.TextXAlignment.Right
-fpsLbl.Parent = mainFrame
+local ringStroke = Instance.new("UIStroke")
+ringStroke.Thickness = 1.5
+ringStroke.Color = Color3.fromRGB(255, 255, 255)
+ringStroke.Transparency = 1
+ringStroke.Parent = ring
 
-local minBtn = Instance.new("TextButton")
-minBtn.Size = UDim2.fromOffset(22, 22)
-minBtn.Position = UDim2.new(1, -54, 0, 6)
-minBtn.BackgroundColor3 = Color3.fromRGB(40, 42, 52)
-minBtn.Font = Enum.Font.GothamBold
-minBtn.TextSize = 12
-minBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-minBtn.Text = "-"
-minBtn.Parent = mainFrame
-Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 6)
+local scanLine = Instance.new("Frame")
+scanLine.Size = UDim2.new(0.7, 0, 0, 2)
+scanLine.Position = UDim2.new(0.15, 0, 0.30, 0)
+scanLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+scanLine.BackgroundTransparency = 1
+scanLine.BorderSizePixel = 0
+scanLine.ZIndex = 4
+scanLine.Parent = screenGui
 
-local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.fromOffset(22, 22)
-closeBtn.Position = UDim2.new(1, -28, 0, 6)
-closeBtn.BackgroundColor3 = Color3.fromRGB(175, 45, 55)
-closeBtn.Font = Enum.Font.GothamBold
-closeBtn.TextSize = 10
-closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-closeBtn.Text = "X"
-closeBtn.Parent = mainFrame
-Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+local logo = Instance.new("TextLabel")
+logo.Size = UDim2.new(0.7, 0, 0.16, 0)
+logo.Position = UDim2.new(0.15, 0, 0.38, 0)
+logo.BackgroundTransparency = 1
+logo.Font = Enum.Font.GothamBlack
+logo.Text = "LORDths"
+logo.TextColor3 = Color3.fromRGB(255, 255, 255)
+logo.TextTransparency = 1
+logo.TextScaled = true
+logo.ZIndex = 3
+logo.Parent = screenGui
 
-local scrollFrame = Instance.new("ScrollingFrame")
-scrollFrame.Size = UDim2.new(1, -12, 1, -58)
-scrollFrame.Position = UDim2.new(0, 6, 0, 38)
-scrollFrame.BackgroundTransparency = 1
-scrollFrame.BorderSizePixel = 0
-scrollFrame.ScrollBarThickness = 2
-scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 560)
-scrollFrame.Parent = mainFrame
+local logoStroke = Instance.new("UIStroke")
+logoStroke.Thickness = 1.5
+logoStroke.Color = Color3.fromRGB(255, 255, 255)
+logoStroke.Transparency = 1
+logoStroke.Parent = logo
 
-local footerLbl = Instance.new("TextLabel")
-footerLbl.Size = UDim2.new(1, -12, 0, 16)
-footerLbl.Position = UDim2.new(0, 6, 1, -18)
-footerLbl.BackgroundTransparency = 1
-footerLbl.Text = "MAXIMA OTIMIZACAO - Criador: @thalisson.ths | Escrito: ths"
-footerLbl.TextColor3 = Color3.fromRGB(125, 135, 150)
-footerLbl.TextSize = 7
-footerLbl.Font = Enum.Font.Gotham
-footerLbl.Parent = mainFrame
+local subtitle = Instance.new("TextLabel")
+subtitle.Size = UDim2.new(0.6, 0, 0.06, 0)
+subtitle.Position = UDim2.new(0.2, 0, 0.64, 0)
+subtitle.BackgroundTransparency = 1
+subtitle.Font = Enum.Font.Gotham
+subtitle.Text = "L O R D   T H S"
+subtitle.TextColor3 = Color3.fromRGB(220, 220, 220)
+subtitle.TextTransparency = 1
+subtitle.TextScaled = true
+subtitle.ZIndex = 3
+subtitle.Parent = screenGui
 
-local layout = Instance.new("UIListLayout")
-layout.SortOrder = Enum.SortOrder.LayoutOrder
-layout.Padding = UDim.new(0, 6)
-layout.Parent = scrollFrame
+local version = Instance.new("TextLabel")
+version.Size = UDim2.new(0.4, 0, 0.035, 0)
+version.Position = UDim2.new(-0.2, 0, 0.70, 0)
+version.BackgroundTransparency = 1
+version.Font = Enum.Font.Code
+version.Text = "v DX4.88.0"
+version.TextColor3 = Color3.fromRGB(150, 150, 150)
+version.TextTransparency = 1
+version.TextScaled = true
+version.ZIndex = 3
+version.Parent = screenGui
 
-layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-	scrollFrame.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
-end)
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(0.8, 0, 0.045, 0)
+status.Position = UDim2.new(0.1, 0, 0.78, 0)
+status.BackgroundTransparency = 1
+status.Font = Enum.Font.Gotham
+status.Text = ""
+status.TextColor3 = Color3.fromRGB(255, 255, 255)
+status.TextTransparency = 1
+status.TextScaled = true
+status.ZIndex = 3
+status.Parent = screenGui
 
-minBtn.MouseButton1Click:Connect(function()
-	isMinimized = not isMinimized
-	scrollFrame.Visible = not isMinimized
-	footerLbl.Visible = not isMinimized
-	minBtn.Text = if isMinimized then "+" else "-"
-	mainFrame.Size = if isMinimized then minimizedSize else fullSize
-end)
+local barBack = Instance.new("Frame")
+barBack.Size = UDim2.new(0.5, 0, 0.016, 0)
+barBack.Position = UDim2.new(0.25, 0, 0.855, 0)
+barBack.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+barBack.BackgroundTransparency = 1
+barBack.BorderSizePixel = 0
+barBack.ZIndex = 3
+barBack.Parent = screenGui
 
-local connections: { RBXScriptConnection } = {}
-local isClosed = false
+local barBackCorner = Instance.new("UICorner")
+barBackCorner.CornerRadius = UDim.new(1, 0)
+barBackCorner.Parent = barBack
 
-closeBtn.MouseButton1Click:Connect(function()
-	isClosed = true
-	for _, conn in ipairs(connections) do
-		pcall(function()
-			conn:Disconnect()
-		end)
-	end
-	table.clear(connections)
-	pcall(function()
-		screenGui:Destroy()
-	end)
-end)
+local barFill = Instance.new("Frame")
+barFill.Size = UDim2.new(0, 0, 1, 0)
+barFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+barFill.BackgroundTransparency = 1
+barFill.BorderSizePixel = 0
+barFill.ZIndex = 4
+barFill.Parent = barBack
 
-local visited: { [Instance]: boolean } = {}
-local savedSky: SavedSkyState? = nil
-local flatSkyObj: Sky? = nil
-local culledParts: { [BasePart]: number } = {}
-local allParts: { BasePart } = {}
-local cursor = 1
+local barFillCorner = Instance.new("UICorner")
+barFillCorner.CornerRadius = UDim.new(1, 0)
+barFillCorner.Parent = barFill
 
-local function isOwnCharacter(inst: Instance): boolean
-	local myChar = localPlayer.Character
-	return myChar ~= nil and inst:IsDescendantOf(myChar)
+local percent = Instance.new("TextLabel")
+percent.Size = UDim2.new(0.2, 0, 0.032, 0)
+percent.Position = UDim2.new(0.4, 0, 0.89, 0)
+percent.BackgroundTransparency = 1
+percent.Font = Enum.Font.Code
+percent.Text = "0%"
+percent.TextColor3 = Color3.fromRGB(255, 255, 255)
+percent.TextTransparency = 1
+percent.TextScaled = true
+percent.ZIndex = 3
+percent.Parent = screenGui
+
+local glitchOverlay = Instance.new("Frame")
+glitchOverlay.Size = UDim2.new(1, 0, 1, 0)
+glitchOverlay.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+glitchOverlay.BackgroundTransparency = 1
+glitchOverlay.BorderSizePixel = 0
+glitchOverlay.ZIndex = 10
+glitchOverlay.Parent = screenGui
+
+local PIXEL_COUNT = 14
+local pixels = {}
+for i = 1, PIXEL_COUNT do
+	local px = Instance.new("Frame")
+	local size = math.random(3, 7)
+	px.Size = UDim2.new(0, size, 0, size)
+	px.Position = UDim2.new(math.random(8, 92) / 100, 0, math.random(15, 88) / 100, 0)
+	px.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	px.BackgroundTransparency = 1
+	px.BorderSizePixel = 0
+	px.ZIndex = 2
+	px.Parent = screenGui
+	pixels[i] = px
 end
 
-local function isAnyCharacter(inst: Instance): boolean
-	for _, p in ipairs(Players:GetPlayers()) do
-		if p.Character and inst:IsDescendantOf(p.Character) then
-			return true
-		end
-	end
-	return false
+-- ================= FUNÇÕES AUXILIARES =================
+
+local function Tween(obj, time, props, style, direction)
+	local info = TweenInfo.new(time, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out)
+	local tw = TweenService:Create(obj, info, props)
+	tw:Play()
+	return tw
 end
 
-local function applyLightingBrute()
-	Lighting.GlobalShadows = false
-	Lighting.FogEnd = 999999
-	for _, child in ipairs(Lighting:GetChildren()) do
-		if child:IsA("PostEffect") or child:IsA("Atmosphere") then
-			(child :: any).Enabled = false
-		end
-	end
-end
-
-local function applyTerrainBrute()
-	local terrain = Workspace:FindFirstChildOfClass("Terrain")
-	if not terrain then
-		return
-	end
-	terrain.WaterWaveSize = 0
-	terrain.WaterWaveSpeed = 0
-	terrain.WaterReflectance = 0
-	terrain.WaterTransparency = 0.35
-	pcall(function()
-		(terrain :: any).Decoration = false
-	end)
-end
-
-local function applyFlatSky()
-	if not savedSky then
-		local existingSky = Lighting:FindFirstChildOfClass("Sky")
-		savedSky = {
-			SkyParent = existingSky and existingSky.Parent or nil,
-			SunTextureId = if existingSky then existingSky.SunTextureId else nil,
-			MoonTextureId = if existingSky then existingSky.MoonTextureId else nil,
-			CelestialBodiesShown = if existingSky then existingSky.CelestialBodiesShown else nil,
-			SkyboxFt = if existingSky then existingSky.SkyboxFt else nil,
-			SkyboxBk = if existingSky then existingSky.SkyboxBk else nil,
-			SkyboxLf = if existingSky then existingSky.SkyboxLf else nil,
-			SkyboxRt = if existingSky then existingSky.SkyboxRt else nil,
-			SkyboxUp = if existingSky then existingSky.SkyboxUp else nil,
-			SkyboxDn = if existingSky then existingSky.SkyboxDn else nil,
-			Ambient = Lighting.Ambient,
-			OutdoorAmbient = Lighting.OutdoorAmbient,
-			FogColor = Lighting.FogColor,
-			FogEnd = Lighting.FogEnd,
-			Brightness = Lighting.Brightness,
-			GlobalShadows = Lighting.GlobalShadows,
-			EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
-			EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
-		}
-		if existingSky then
-			existingSky.Parent = nil
-		end
-	end
-
-	for _, child in ipairs(Lighting:GetChildren()) do
-		if child:IsA("Atmosphere") then
-			child.Parent = nil
-		end
-	end
-
-	if not flatSkyObj or not flatSkyObj.Parent then
-		local sky = Instance.new("Sky")
-		sky.Name = "MaximaOtimizacaoFlatSky"
-		sky.CelestialBodiesShown = false
-		sky.SunTextureId = ""
-		sky.MoonTextureId = ""
-		sky.SkyboxFt = ""
-		sky.SkyboxBk = ""
-		sky.SkyboxLf = ""
-		sky.SkyboxRt = ""
-		sky.SkyboxUp = ""
-		sky.SkyboxDn = ""
-		sky.Parent = Lighting
-		flatSkyObj = sky
-	end
-
-	local flatGray = Color3.fromRGB(145, 148, 152)
-	Lighting.EnvironmentDiffuseScale = 0
-	Lighting.EnvironmentSpecularScale = 0
-	Lighting.Ambient = flatGray
-	Lighting.OutdoorAmbient = flatGray
-	Lighting.FogColor = flatGray
-	Lighting.FogEnd = 100000
-end
-
-local function restoreFlatSky()
-	if flatSkyObj then
-		flatSkyObj:Destroy()
-		flatSkyObj = nil
-	end
-	if savedSky then
-		local snap = savedSky
-		savedSky = nil
-		Lighting.EnvironmentDiffuseScale = snap.EnvironmentDiffuseScale
-		Lighting.EnvironmentSpecularScale = snap.EnvironmentSpecularScale
-		Lighting.Ambient = snap.Ambient
-		Lighting.OutdoorAmbient = snap.OutdoorAmbient
-		Lighting.FogColor = snap.FogColor
-		Lighting.FogEnd = snap.FogEnd
-		Lighting.Brightness = snap.Brightness
-		Lighting.GlobalShadows = snap.GlobalShadows
-		if snap.SkyParent then
-			local sky = Instance.new("Sky")
-			sky.CelestialBodiesShown = snap.CelestialBodiesShown or false
-			sky.SunTextureId = snap.SunTextureId or ""
-			sky.MoonTextureId = snap.MoonTextureId or ""
-			sky.SkyboxFt = snap.SkyboxFt or ""
-			sky.SkyboxBk = snap.SkyboxBk or ""
-			sky.SkyboxLf = snap.SkyboxLf or ""
-			sky.SkyboxRt = snap.SkyboxRt or ""
-			sky.SkyboxUp = snap.SkyboxUp or ""
-			sky.SkyboxDn = snap.SkyboxDn or ""
-			sky.Parent = snap.SkyParent
-		end
+local function Glitch(times, flick)
+	for _ = 1, times do
+		glitchOverlay.BackgroundTransparency = 0.82
+		task.wait(flick)
+		glitchOverlay.BackgroundTransparency = 1
+		task.wait(flick)
 	end
 end
 
-local function optimizeInstanceBrute(obj: Instance)
-	if isClosed or visited[obj] then
-		return
-	end
-	if isOwnCharacter(obj) then
-		return
-	end
-	visited[obj] = true
-
-	if obj:IsA("BasePart") then
-		if settings.noShadows then
-			obj.CastShadow = false
-		end
-		if settings.bruteMode and not isAnyCharacter(obj) then
-			obj.Material = Enum.Material.SmoothPlastic
-			obj.Reflectance = 0
-		end
-		if settings.removeObjectTextures and obj:IsA("MeshPart") then
-			obj.TextureID = ""
-		end
-		if settings.cullDistantParts and not isAnyCharacter(obj) then
-			table.insert(allParts, obj)
-		end
-	elseif obj:IsA("SpecialMesh") and settings.removeObjectTextures then
-		obj.TextureId = ""
-	elseif obj:IsA("SurfaceAppearance") and settings.removeObjectTextures then
-		obj.Parent = nil
-	elseif (obj:IsA("Decal") or obj:IsA("Texture")) and settings.removeObjectTextures then
-		obj.Transparency = 1
-	elseif (obj:IsA("PointLight") or obj:IsA("SpotLight") or obj:IsA("SurfaceLight")) and settings.noShadows then
-		obj.Shadows = false
-	elseif settings.clearSparksAndFx and (
-		obj:IsA("Sparkles")
-		or obj:IsA("ParticleEmitter")
-		or obj:IsA("Smoke")
-		or obj:IsA("Fire")
-		or obj:IsA("Trail")
-		or obj:IsA("Beam")
-	) then
-		(obj :: any).Enabled = false
-		if obj:IsA("ParticleEmitter") then
-			obj.Rate = 0
-			obj:Clear()
-		end
-	end
+local function ShowStatus(text, holdTime)
+	status.Text = text
+	Tween(status, 0.15, {TextTransparency = 0})
+	task.wait(holdTime)
+	Tween(status, 0.1, {TextTransparency = 1})
+	task.wait(0.1)
 end
 
-local function runBruteSweep()
-	if isClosed then
-		return
-	end
-	table.clear(allParts)
-	cursor = 1
-
-	if settings.bruteMode then
-		applyLightingBrute()
-	end
-	if settings.optimizeTerrain then
-		applyTerrainBrute()
-	end
-	if settings.graySky then
-		applyFlatSky()
-	end
-
-	local descendants = Workspace:GetDescendants()
-	for i = 1, #descendants do
-		if isClosed then
-			return
+local pixelsActive = true
+for _, px in ipairs(pixels) do
+	task.spawn(function()
+		while pixelsActive do
+			local pos = px.Position
+			local dx = math.random(-25, 25) / 1000
+			local dy = math.random(-25, 25) / 1000
+			local dur = math.random(9, 18) / 10
+			Tween(px, dur, {
+				BackgroundTransparency = math.random(25, 65) / 100,
+				Position = UDim2.new(pos.X.Scale + dx, 0, pos.Y.Scale + dy, 0),
+			}, Enum.EasingStyle.Sine)
+			task.wait(dur)
+			if not pixelsActive then break end
+			Tween(px, dur * 0.6, {BackgroundTransparency = 1}, Enum.EasingStyle.Sine)
+			task.wait(dur * 0.6 + math.random(2, 6) / 10)
 		end
-		optimizeInstanceBrute(descendants[i])
-		if i % 800 == 0 then
-			task.wait()
-		end
-	end
-end
-
-local function restoreCulledParts()
-	for part, oldMod in pairs(culledParts) do
-		if part and part.Parent then
-			part.LocalTransparencyModifier = oldMod
-		end
-	end
-	table.clear(culledParts)
-end
-
-local function makeToggle(text: string, getter: () -> boolean, onChange: (boolean) -> ())
-	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(1, -4, 0, 25)
-	btn.Font = Enum.Font.GothamBold
-	btn.TextSize = 9
-	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	btn.Parent = scrollFrame
-	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
-
-	local function refresh()
-		local active = getter()
-		btn.BackgroundColor3 = if active then Color3.fromRGB(25, 165, 95) else Color3.fromRGB(42, 42, 50)
-		btn.Text = text .. (if active then ": [ ON ]" else ": [ OFF ]")
-	end
-	refresh()
-
-	btn.MouseButton1Click:Connect(function()
-		onChange(not getter())
-		refresh()
 	end)
 end
 
-makeToggle("MODO BRUTO (SEM PESO)", function() return settings.bruteMode end, function(v)
-	settings.bruteMode = v
-	table.clear(visited)
-	if v then
-		runBruteSweep()
-	end
-end)
+-- ================= SEQUÊNCIA (10 segundos) =================
 
-makeToggle("SEM SOMBRAS / LUZES", function() return settings.noShadows end, function(v)
-	settings.noShadows = v
-	Lighting.GlobalShadows = not v
-	table.clear(visited)
-	if v then
-		runBruteSweep()
-	end
-end)
+Tween(background, 1, {BackgroundTransparency = 0.05})
+Tween(dot, 0.15, {BackgroundTransparency = 0.4})
+local dotPulse = TweenService:Create(dot,
+	TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+	{Size = UDim2.new(0, 22, 0, 22), BackgroundTransparency = 0.7})
+dotPulse:Play()
+task.wait(3)
+dotPulse:Cancel()
+Tween(dot, 0.1, {BackgroundTransparency = 1})
 
-makeToggle("SEM TEXTURA (OBJETOS)", function() return settings.removeObjectTextures end, function(v)
-	settings.removeObjectTextures = v
-	table.clear(visited)
-	if v then
-		runBruteSweep()
-	end
-end)
+Glitch(3, 0.05)
 
-makeToggle("OTIMIZAR TERRENO", function() return settings.optimizeTerrain end, function(v)
-	settings.optimizeTerrain = v
-	if v then
-		applyTerrainBrute()
-	end
-end)
+Tween(logo, 0.6, {TextTransparency = 0, Position = UDim2.new(0.15, 0, 0.34, 0)}, Enum.EasingStyle.Back)
+Tween(logoStroke, 0.6, {Transparency = 0.3})
+Tween(ringStroke, 0.6, {Transparency = 0.5})
+Tween(blur, 0.6, {Size = 0})
+task.wait(0.6)
 
-makeToggle("CEU SEM TEXTURA", function() return settings.graySky end, function(v)
-	settings.graySky = v
-	if v then
-		applyFlatSky()
-	else
-		restoreFlatSky()
-	end
-end)
+local ringPulse = TweenService:Create(ring,
+	TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+	{Size = UDim2.new(0, 150, 0, 150)})
+ringPulse:Play()
 
-makeToggle("SEM FAISCAS / FX", function() return settings.clearSparksAndFx end, function(v)
-	settings.clearSparksAndFx = v
-	table.clear(visited)
-	if v then
-		runBruteSweep()
-	end
-end)
+scanLine.BackgroundTransparency = 0.15
+Tween(scanLine, 0.5, {Position = UDim2.new(0.15, 0, 0.62, 0)}, Enum.EasingStyle.Sine)
+task.wait(0.5)
+scanLine.BackgroundTransparency = 1
+scanLine.Position = UDim2.new(0.15, 0, 0.30, 0)
 
-makeToggle("CULL DISTANCIA (LOTE)", function() return settings.cullDistantParts end, function(v)
-	settings.cullDistantParts = v
-	if not v then
-		restoreCulledParts()
-	end
-end)
+Tween(subtitle, 0.5, {TextTransparency = 0, Position = UDim2.new(0.2, 0, 0.60, 0)}, Enum.EasingStyle.Sine)
+Tween(version, 0.5, {TextTransparency = 0.2, Position = UDim2.new(0.3, 0, 0.665, 0)}, Enum.EasingStyle.Sine)
+task.wait(0.5)
 
-makeToggle("CONTADOR FPS", function() return settings.showFps end, function(v)
-	settings.showFps = v
-	fpsLbl.Visible = v
-end)
+task.wait(0.3)
 
-for _, entry in ipairs(FLAG_LIST) do
-	makeToggle(entry.label, function()
-		return settings.flags[entry.flagName] == true
-	end, function(v: boolean)
-		settings.flags[entry.flagName] = v
-		applySingleFlag(entry, v)
-	end)
-end
+Glitch(2, 0.05)
 
-local applyNowBtn = Instance.new("TextButton")
-applyNowBtn.Size = UDim2.new(1, -4, 0, 28)
-applyNowBtn.BackgroundColor3 = Color3.fromRGB(65, 95, 220)
-applyNowBtn.Font = Enum.Font.GothamBold
-applyNowBtn.TextSize = 9
-applyNowBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-applyNowBtn.Text = "LIMPAR TUDO AGORA (BRUTO)"
-applyNowBtn.Parent = scrollFrame
-Instance.new("UICorner", applyNowBtn).CornerRadius = UDim.new(0, 6)
-
-applyNowBtn.MouseButton1Click:Connect(function()
-	applyAllActiveFlags()
-	table.clear(visited)
-	runBruteSweep()
-end)
-
-table.insert(connections, Workspace.DescendantAdded:Connect(function(desc: Instance)
-	if isClosed then
-		return
-	end
-	task.defer(function()
-		if not isClosed then
-			optimizeInstanceBrute(desc)
-		end
-	end)
-end))
+barBack.BackgroundTransparency = 0.5
+Tween(barFill, 0.2, {BackgroundTransparency = 0})
+Tween(percent, 0.2, {TextTransparency = 0})
+Tween(barFill, 2.4, {Size = UDim2.new(1, 0, 1, 0)}, Enum.EasingStyle.Linear)
 
 task.spawn(function()
-	applyAllActiveFlags()
-	runBruteSweep()
+	local steps = 24
+	for i = 1, steps do
+		percent.Text = math.floor((i / steps) * 100) .. "%"
+		task.wait(2.4 / steps)
+	end
+	percent.Text = "100%"
 end)
 
-local fpsAcc = 0
-local fpsFrames = 0
-local scanTimer = 0
+ShowStatus("Inicializando núcleo DEX...", 0.65)
+ShowStatus("Analisando frames do jogo...", 0.65)
+status.Text = "Otimização concluída."
+Tween(status, 0.15, {TextTransparency = 0})
+task.wait(1.1)
 
-table.insert(connections, RunService.Heartbeat:Connect(function(dt: number)
-	if isClosed then
-		return
+local logoBreath = TweenService:Create(logoStroke,
+	TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+	{Transparency = 0.6})
+logoBreath:Play()
+task.wait(0.8)
+logoBreath:Cancel()
+
+ringPulse:Cancel()
+pixelsActive = false
+Glitch(2, 0.05)
+local fadeTime = 1.0
+Tween(background, fadeTime, {BackgroundTransparency = 1})
+Tween(logo, fadeTime, {TextTransparency = 1})
+Tween(logoStroke, fadeTime, {Transparency = 1})
+Tween(subtitle, fadeTime, {TextTransparency = 1})
+Tween(version, fadeTime, {TextTransparency = 1})
+Tween(status, fadeTime, {TextTransparency = 1})
+Tween(barBack, fadeTime, {BackgroundTransparency = 1})
+Tween(barFill, fadeTime, {BackgroundTransparency = 1})
+Tween(percent, fadeTime, {TextTransparency = 1})
+Tween(ringStroke, fadeTime, {Transparency = 1})
+Tween(blur, fadeTime, {Size = 20})
+for _, px in ipairs(pixels) do
+	Tween(px, fadeTime, {BackgroundTransparency = 1})
+end
+task.wait(fadeTime)
+
+blur:Destroy()
+screenGui:Destroy()
+
+-- ================= SISTEMA JARVIS (OTIMIZAÇÃO + MONITOR DIREITA) =================
+
+pcall(function()
+	local gameSettings = UserSettings():GetService("UserGameSettings")
+	gameSettings.SavedQualityLevel = Enum.SavedQualitySetting.QualityLevel1
+end)
+
+Lighting.GlobalShadows = false
+Lighting.FogEnd = 9e9
+Lighting.ShadowSoftness = 0
+Lighting.EnvironmentDiffuseScale = 0
+Lighting.EnvironmentSpecularScale = 0
+Lighting.Brightness = 2
+
+local function Otimizar(obj)
+	if obj:IsA("BasePart") then
+		obj.Material = Enum.Material.SmoothPlastic
+		obj.Reflectance = 0
+		obj.CastShadow = false
+	elseif obj:IsA("Decal") or obj:IsA("Texture") then
+		obj.Transparency = 1
+	elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Smoke")
+		or obj:IsA("Fire") or obj:IsA("Sparkles") then
+		obj.Enabled = false
 	end
+end
 
-	fpsFrames += 1
-	fpsAcc += dt
-	if fpsAcc >= 0.5 then
-		fpsLbl.Visible = settings.showFps
-		if settings.showFps then
-			fpsLbl.Text = string.format("FPS: %d", math.floor(fpsFrames / fpsAcc + 0.5))
-		end
-		fpsFrames = 0
-		fpsAcc = 0
+for _, v in ipairs(Workspace:GetDescendants()) do
+	Otimizar(v)
+end
+Workspace.DescendantAdded:Connect(Otimizar)
+
+-- Monitor de FPS / Ping — Ajustado: Compacto e Widescreen
+local monitorGui = Instance.new("ScreenGui")
+monitorGui.Name = "JarvisMonitor"
+monitorGui.ResetOnSpawn = false
+monitorGui.DisplayOrder = 998
+monitorGui.Parent = playerGui
+
+local monitorFrame = Instance.new("Frame")
+monitorFrame.Size = UDim2.new(0, 160, 0, 50)
+monitorFrame.Position = UDim2.new(1, -170, 0, 10)
+monitorFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+monitorFrame.BackgroundTransparency = 0.2
+monitorFrame.BorderSizePixel = 0
+monitorFrame.Parent = monitorGui
+
+local monitorCorner = Instance.new("UICorner")
+monitorCorner.CornerRadius = UDim.new(0, 6)
+monitorCorner.Parent = monitorFrame
+
+local monitorStroke = Instance.new("UIStroke")
+monitorStroke.Color = Color3.new(1, 1, 1)
+monitorStroke.Thickness = 1
+monitorStroke.Transparency = 0.6
+monitorStroke.Parent = monitorFrame
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, 0, 0.3, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+titleLabel.Font = Enum.Font.Code
+titleLabel.TextSize = 10
+titleLabel.Text = "IA DEX MONITOR"
+titleLabel.Parent = monitorFrame
+
+local fpsLabel = Instance.new("TextLabel")
+fpsLabel.Size = UDim2.new(0.5, 0, 0.7, 0)
+fpsLabel.Position = UDim2.new(0, 0, 0.3, 0)
+fpsLabel.BackgroundTransparency = 1
+fpsLabel.TextColor3 = Color3.new(1, 1, 1)
+fpsLabel.Font = Enum.Font.Code
+fpsLabel.TextSize = 14
+fpsLabel.Text = "FPS: --"
+fpsLabel.Parent = monitorFrame
+
+local pingLabel = Instance.new("TextLabel")
+pingLabel.Size = UDim2.new(0.5, 0, 0.7, 0)
+pingLabel.Position = UDim2.new(0.5, 0, 0.3, 0)
+pingLabel.BackgroundTransparency = 1
+pingLabel.TextColor3 = Color3.new(1, 1, 1)
+pingLabel.Font = Enum.Font.Code
+pingLabel.TextSize = 14
+pingLabel.Text = "PING: --"
+pingLabel.Parent = monitorFrame
+
+-- Atualização estável a cada 1 segundo para leitura precisa
+local fpsFrameCount = 0
+local fpsElapsed = 0
+local UPDATE_INTERVAL = 1.0 
+
+RunService.RenderStepped:Connect(function(dt)
+	fpsFrameCount = fpsFrameCount + 1
+	fpsElapsed = fpsElapsed + dt
+	if fpsElapsed >= UPDATE_INTERVAL then
+		local fps = math.floor(fpsFrameCount / fpsElapsed)
+		local ping = math.floor(player:GetNetworkPing() * 1000)
+		fpsLabel.Text = "FPS: " .. fps
+		pingLabel.Text = "PING: " .. ping .. "ms"
+		fpsFrameCount = 0
+		fpsElapsed = 0
 	end
-
-	scanTimer += dt
-	if scanTimer >= 15 then
-		scanTimer = 0
-		runBruteSweep()
-	end
-
-	if not settings.cullDistantParts then
-		return
-	end
-
-	local cam = Workspace.CurrentCamera
-	if not cam or #allParts == 0 then
-		return
-	end
-
-	local origin = cam.CFrame.Position
-	local limit = settings.cullDistance
-	local showLimit = limit * 0.85
-	local stop = math.min(#allParts, cursor + settings.batchSize - 1)
-
-	for i = cursor, stop do
-		local part = allParts[i]
-		if part and part.Parent then
-			local dist = (part.Position - origin).Magnitude
-			local isCulled = culledParts[part] ~= nil
-			if not isCulled and dist > limit then
-				culledParts[part] = part.LocalTransparencyModifier
-				part.LocalTransparencyModifier = 1
-			elseif isCulled and dist <= showLimit then
-				local oldMod = culledParts[part]
-				culledParts[part] = nil
-				part.LocalTransparencyModifier = oldMod
-			end
-		end
-	end
-
-	cursor = if stop >= #allParts then 1 else (stop + 1)
-end))
-
-print("[Maxima Otimizacao] Abertura direta sem loader ativa - Criador: @thalisson.ths | Escrito: ths")
+end)
