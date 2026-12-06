@@ -2,13 +2,15 @@
 
 ## Suporte e Sugestões
 
-Encontrou algum erro, bug ou quer pedir novas funcionalidades para os scripts? É só mandar!
+Encontrou algum erro, bug, quer pedir novas funcionalidades ou procura algum script específico? É só mandar!
 
 * **Correções e melhorias:** reporte comportamentos inesperados ou falhas durante o uso.
 * **Novas funções:** envie ideias e recursos que você gostaria de ver adicionados.
+* **Scripts específicos:** se quiser algum script em particular, é só pedir que eu posso trazer ele aqui.
 * **Onde enviar:** utilize o canal oficial do repositório ou a aba de **Issues** assim que disponível.
 
 ---
+
 
 
 
