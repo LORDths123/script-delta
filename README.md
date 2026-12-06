@@ -1,15 +1,26 @@
 ---
 
-## Suporte e Sugestões
+## Suporte, Pedidos e Informações
 
-Encontrou algum erro, bug, quer pedir novas funcionalidades ou procura algum script específico? É só mandar!
+> Scripts universais para **mobile e PC**, feitos para rodar em executores conhecidos, bem usados pela comunidade e ativos no momento.
 
-* **Correções e melhorias:** reporte comportamentos inesperados ou falhas durante o uso.
-* **Novas funções:** envie ideias e recursos que você gostaria de ver adicionados.
+Encontrou algum erro, quer pedir novas funcionalidades ou procura algum script específico? É só mandar!
+
+### O que você pode pedir
+* **Correções e melhorias:** avisou de algum bug ou comportamento estranho? Eu reviso e atualizo sempre que aparecer erro.
+* **Novas funções:** tem alguma ideia legal que combine com o script? Manda sugestão.
 * **Scripts específicos:** se quiser algum script em particular, é só pedir que eu posso trazer ele aqui.
-* **Onde enviar:** utilize o canal oficial do repositório ou a aba de **Issues** assim que disponível.
+
+### Como funciona por aqui
+* **Plataformas e executores:** voltados para **mobile e PC** em executores conhecidos, populares na comunidade e ativos (como Delta ou executores ativos do momento).
+* **Sem compromisso comercial:** nem sempre você vai usar o seu próprio script, porque tudo aqui é feito por **hobby, diversão e tédio**, sem intenção de ganhar nada com isso.
+* **Onde mandar:** use o canal oficial do repositório ou a aba de **Issues** assim que estiver disponível.
+
+> Obrigada por dar uma olhada nesse repositório!
 
 ---
+
+
 
 
 
