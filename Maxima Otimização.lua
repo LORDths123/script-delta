@@ -2,7 +2,7 @@
 	WARNING: Heads up! This script has not been verified by ScriptBlox. Use at your own risk!
 ]]
 --[[
-	IA DEX  — Intro / Motion Graphics v7
+	MXOTMZ  — Intro / Motion Graphics v7
 	LocalScript de introdução animada (estilo vídeo) — Tema Black & White
 ]]
 
@@ -119,7 +119,7 @@ version.Size = UDim2.new(0.4, 0, 0.035, 0)
 version.Position = UDim2.new(-0.2, 0, 0.70, 0)
 version.BackgroundTransparency = 1
 version.Font = Enum.Font.Code
-version.Text = "v DX4.88.0"
+version.Text = "@thalisson.ths"
 version.TextColor3 = Color3.fromRGB(150, 150, 150)
 version.TextTransparency = 1
 version.TextScaled = true
