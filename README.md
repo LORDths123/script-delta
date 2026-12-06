@@ -81,5 +81,10 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-del
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/Nmap%20Blox.lua"))()
 
-```
+```lua
 ##
+`7.KIT DE SOBREVIVENCIA E TERROR:`
+
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/KIT%20DE%20SOBREVIVENCIA%20E%20TERROR.lua"))()
+
+```
