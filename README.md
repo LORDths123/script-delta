@@ -72,7 +72,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-del
 `5. Aimbot Lite v55:`
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/Aimbot%20Lite%20v55", true))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/Aimbot%20Lite%20v55.lua"))()
 
 ```
 ##
