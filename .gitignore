@@ -1,0 +1,64 @@
+# Segredos, tokens, chaves e configuracoes locais sensiveis
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.cert
+*.crt
+*secret*
+*token*
+*credentials*
+*config.local*
+
+# Rascunhos, testes locais e backups de scripts
+*.bak
+*.old
+*.orig
+*.save
+*.tmp
+*.temp
+*.log
+rascunho*
+teste*
+test_*
+*_test.lua
+*.draft*
+
+# Saidas de compilacao, bytecode, dumps e ofuscacao
+*.out
+*.luac
+*.bc
+*.dump
+*obfuscated*
+*obf*
+*min.lua
+build/
+dist/
+out/
+
+# Editores, IDEs e ambientes locais
+.vscode/
+.vscode-test/
+.idea/
+*.swp
+*.swo
+*.swn
+*~
+.luarc.json
+
+# Ficheiros de sistema (Windows, macOS, Linux)
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Pastas de dependencias ou caches locais
+node_modules/
+__pycache__/
+.cache/
