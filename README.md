@@ -74,7 +74,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-del
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/Aimbot%20Lite%20v55", true))()
 
 ```
-'''lua
+```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/Nmap%20Blox.lua"))()
 
 ```
