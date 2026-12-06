@@ -13,6 +13,7 @@ Coleção de scripts universais em Lua para executores, feita por hobby, curiosi
 * **Maxima Otimização** (`Maxima Otimização`) - Ajustes voltados para desempenho e fluidez.
 * **Corra ou Morra!** (`Corra ou Morra!.lua`) - Script dedicado ao modo de jogo.
 * **Aimbot Lite v55** (`Aimbot Lite v55`) - Versão leve de aimbot
+
 * **Nmap blox** (`Nmap blox`) -exploração brechas em jogos 
 ---
 
