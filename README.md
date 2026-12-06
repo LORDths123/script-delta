@@ -11,12 +11,11 @@ Os scripts deste repositório são universais, funcionam tanto no mobile quanto 
 * **Onde enviar:** manda pelo canal oficial do repositório ou pela aba de **Issues** assim que estiver disponível.
 
 Últimas atualizações: 05/12/2026
+
 Próxima atualização: não tenho data ainda.
 
 Valeu por dar uma olhada nesse repositório!
-
-
-
+##
 
 
 
