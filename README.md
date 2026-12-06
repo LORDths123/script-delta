@@ -1,22 +1,41 @@
+# script-delta
+
+Coleção de scripts universais em Lua para executores, feita por hobby, curiosidade e diversão.
+
+> **Aviso de transparência:** Este é um projeto pessoal sem fins lucrativos. Os códigos não possuem criptografia pesada e ficam abertos para leitura e estudo.
+
+---
+
+## Scripts disponíveis
+
+* **Universal Utilitários** (`universal Utilitári.lua`) - Ferramentas utilitárias universais.
+* **SilentAim HK** (`SilentAim HK.lua`) - Script focado em assistência de mira.
+* **Maxima Otimização** (`Maxima Otimização`) - Ajustes voltados para desempenho e fluidez.
+* **Corra ou Morra!** (`Corra ou Morra!.lua`) - Script dedicado ao modo de jogo.
+* **Aimbot Lite v55** (`Aimbot Lite v55`) - Versão leve de aimbot.
+
+---
+
 ## Suporte e Sugestões
 
-Os scripts deste repositório são universais, funcionam tanto no mobile quanto no PC e são feitos para rodar em executores conhecidos,e usados pela comunidade e que estejam ativos. Encontrou algum erro, bug, quer pedir novas funcionalidades ou procura algum script específico? É só mandar!
+Os scripts deste repositório são universais, funcionam tanto no mobile quanto no PC e são feitos para rodar em executores conhecidos, usados pela comunidade e que estejam ativos.
 
-* **Inspiração e créditos:** me inspirei no Gravel.cc, com créditos ao criador original no GitHub (https://github.com/hm5650).
-* **Plataformas e executores:** feitos para mobile e PC em executores conhecidos e não conhecidos pela comunidade (como Delta ou executores ativos populares do momento em cada plataforma).
-* **Atualizações e uso:** eu atualizo os scripts sempre que algum erro aparecer, mas nem sempre eu uso o meu próprio script, porque estou fazendo isso apenas por hobby, diversão e tédio, sem intenção de ganhar nada com isso.
-* **Correções e melhorias:** me avisa se encontrar algum erro ou comportamento estranho durante o uso.
-* **Novas funções:** se tiver ideia de alguma função legal para adicionar, é só mandar.
-* **Scripts específicos:** se quiser algum script específico, é só mandar também que eu posso trazer ele aqui.
-* **Onde enviar:** manda pelo canal oficial do repositório ou pela aba de **Issues** assim que estiver disponível.
+Encontrou algum erro, bug, quer pedir novas funcionalidades ou dar sugestões de melhoria? Fica à vontade para abrir uma **Issue** ou deixar o teu feedback no repositório.
 
-Últimas atualizações: 05/12/2026
+---
 
-Próxima atualização: não tenho data ainda.
+## Créditos e Inspiração
 
-Valeu por dar uma olhada nesse repositório!
+* Projeto pessoal mantido por **LORDths123** por hobby e diversão.
+* Inspirado no conceito de **Gravel.cc** (créditos a [hm5650](https://github.com/hm5650)).
+
+---
+
+## Licença
+
+Consulta o ficheiro `LICENSE` na raiz do repositório para ver as condições de uso do código.
+
 ##
-
 
 
 
