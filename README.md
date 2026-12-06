@@ -46,7 +46,7 @@ Consulta o ficheiro `LICENSE` na raiz do repositório para ver as condições de
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/universal%20Utilit%C3%A1ri.lua", true))()
 
 ```
-
+##
 ##2. SilentAim HK:
 
 ```lua
