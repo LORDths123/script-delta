@@ -1,3 +1,19 @@
+---
+
+## Suporte e Sugestões
+
+Encontrou algum erro, bug ou quer pedir novas funcionalidades para os scripts? É só mandar!
+
+* **Correções e melhorias:** reporte comportamentos inesperados ou falhas durante o uso.
+* **Novas funções:** envie ideias e recursos que você gostaria de ver adicionados.
+* **Onde enviar:** utilize o canal oficial do repositório ou a aba de **Issues** assim que disponível.
+
+---
+
+
+
+
+
 1. Universal Utilitári:
 
 ```lua
