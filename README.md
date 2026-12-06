@@ -1,4 +1,4 @@
-# script-delta
+## script-delta
 
 Coleção de scripts universais em Lua para executores, feita por hobby, curiosidade e diversão.
 
@@ -12,8 +12,8 @@ Coleção de scripts universais em Lua para executores, feita por hobby, curiosi
 * **SilentAim HK** (`SilentAim HK.lua`) - Script focado em assistência de mira.
 * **Maxima Otimização** (`Maxima Otimização`) - Ajustes voltados para desempenho e fluidez.
 * **Corra ou Morra!** (`Corra ou Morra!.lua`) - Script dedicado ao modo de jogo.
-* **Aimbot Lite v55** (`Aimbot Lite v55`) - Versão leve de aimbot.
-
+* **Aimbot Lite v55** (`Aimbot Lite v55`) - Versão leve de aimbot
+* **Nmap blox** (`Nmap blox`) -exploração brechas em jogos 
 ---
 
 ## Suporte e Sugestões
