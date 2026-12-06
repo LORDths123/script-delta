@@ -41,7 +41,7 @@ Consulta o ficheiro `LICENSE` na raiz do repositório para ver as condições de
 
 
 
-1. Universal Utilitári:
+1. `Universal Utilitári:`
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/universal%20Utilit%C3%A1ri.lua", true))()
