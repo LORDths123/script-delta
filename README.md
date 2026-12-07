@@ -24,6 +24,8 @@ Coleção de scripts universais em Lua para executores, feita por hobby, curiosi
 
 * **hk avançado** (`HK avançado`) - uma versão de Hk avançado 
 
+* **ponto de restauração** (`ponto de restauração`) - é um TP/ponto de restauração, caso vc queira aromatizar ou se mover mais rápidas 
+
 ---
 
 ## Suporte e Sugestões
@@ -103,6 +105,13 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-del
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/hk%20avan%C3%A7ado.lua"))()
+
+```
+##
+* **`9. ponto de restauração:`**
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Mold53/OasisUI/main/examples/Example.lua"))()
 
 ```
 ##
