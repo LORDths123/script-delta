@@ -22,7 +22,7 @@ Coleção de scripts universais em Lua para executores, feita por hobby, curiosi
 
 * **kit de sobrevivência e terror** (`kit de sobrevivência e terror`) - kit de sobrevivência para qualquer modo de jogo
 
-* ** hk avançado** (`hk avançado`) - uma versão de Hk avançado 
+* ** hk avançado** (`HK avançado`) - uma versão de Hk avançado 
 
 ---
 
