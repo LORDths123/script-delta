@@ -55,56 +55,63 @@ Consulta o ficheiro `LICENSE` na raiz do repositório para ver as condições de
 * **`1. Universal Utilitári:`**
 
 ```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/universal%20Utilit%C3%A1ri.lua.txt"))()
 
 ```
 ##
 * **`2. SilentAim HK:`**
 
 ```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/SilentAim%20HK.lua.txt"))()
 
 ```
 ##
 * **`3. Maxima Otimização:`**
 
 ```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/Maxima%20Otimiza%C3%A7%C3%A3o.lua.txt"))()
 
 ```
 ##
 * **`4. Corra ou Morra!:`**
 
 ```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/Corra%20ou%20Morra!.lua.txt"))()
 
 ```
 ##
 * **`5. Aimbot Lite v55:`**
 
 ```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/Aimbot%20Lite%20v55.lua.txt"))()
 
 ```
 ##
 * **`6. Nmap Blox:`**
 
 ```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/Nmap%20Blox.lua.txt"))()
 
 ```
 ##
 * **`7. KIT DE SOBREVIVENCIA E TERROR:`**
 
 ```lua
-
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/KIT%20DE%20SOBREVIVENCIA%20E%20TERROR.lua.txt"))()
 
 ```
 ##
 * **`8. HK avançado:`**
 
 ```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/hk%20avan%C3%A7ado.lua.txt"))()
 
 ```
 ##
 * **`9. ponto de restauração:`**
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/ponto%20de%20restaura%C3%A7%C3%A3o.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/ponto%20de%20restaura%C3%A7%C3%A3o.lua.txt"))()
 
 ```
 ##
