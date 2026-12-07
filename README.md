@@ -99,7 +99,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-del
 
 ```
 ##
-)`8. HK avançado:`(
+(`8. HK avançado:`)
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/hk%20avan%C3%A7ado.lua"))()
