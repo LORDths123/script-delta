@@ -50,59 +50,59 @@ Consulta o ficheiro `LICENSE` na raiz do repositório para ver as condições de
 
 
 
-`1. Universal Utilitári:`
+* **`1. Universal Utilitári:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/universal%20Utilit%C3%A1ri.lua", true))()
 
 ```
 ##
-`2. SilentAim HK:`
+* **`2. SilentAim HK:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/SilentAim%20HK.lua", true))()
 
 ```
 ##
-`3. Maxima Otimização:`
+* **`3. Maxima Otimização:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/Maxima%20Otimiza%C3%A7%C3%A3o.lua"))()
 
 ```
 ##
-`4. Corra ou Morra!:`
+* **`4. Corra ou Morra!:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/Corra%20ou%20Morra!.lua", true))()
 
 ```
 ##
-`5. Aimbot Lite v55:`
+* **`5. Aimbot Lite v55:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/Aimbot%20Lite%20v55.lua"))()
 
 ```
 ##
-`6. Nmap Blox:`
+* **`6. Nmap Blox:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/Nmap%20Blox.lua"))()
 
 ```
 ##
-`7. KIT DE SOBREVIVENCIA E TERROR:`
+* **`7. KIT DE SOBREVIVENCIA E TERROR:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/KIT%20DE%20SOBREVIVENCIA%20E%20TERROR.lua"))()
 
 ```
 ##
-* **8. HK avançado:*
+* **`8. HK avançado:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/hk%20avan%C3%A7ado.lua"))()
 
 ```
-##
+__
