@@ -111,7 +111,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-del
 * **`9. ponto de restauração:`**
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Mold53/OasisUI/main/examples/Example.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/ponto%20de%20restaura%C3%A7%C3%A3o.lua"))()
 
 ```
 ##
