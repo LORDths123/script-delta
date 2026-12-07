@@ -105,4 +105,4 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-del
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/hk%20avan%C3%A7ado.lua"))()
 
 ```
-**##**
+##
