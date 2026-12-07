@@ -9,12 +9,21 @@ Coleção de scripts universais em Lua para executores, feita por hobby, curiosi
 ## Scripts disponíveis
 
 * **Universal Utilitários** (`universal Utilitári.lua`) - Ferramentas utilitárias universais.
-* **SilentAim HK** (`SilentAim HK.lua`) - Script focado em assistência de mira.
+
+* **SilentAim HK Lite** (`SilentAim HK.lua`) - Script focado em assistência de mira.
+
 * **Maxima Otimização** (`Maxima Otimização.lua`) - Ajustes voltados para desempenho e fluidez.
+
 * **Corra ou Morra!** (`Corra ou Morra!.lua`) - Script dedicado ao modo de jogo.
+
 * **Aimbot Lite v55** (`Aimbot Lite v55`) - Versão leve de aimbot
 
 * **Nmap blox** (`Nmap blox`) - exploração de brechas em jogos 
+
+* **kit de sobrevivência e terror** (`kit de sobrevivência e terror`) - kit de sobrevivência para qualquer modo de jogo
+
+* ** hk avançado** (`hk avançado`) - uma versão de Hk avançado 
+
 ---
 
 ## Suporte e Sugestões
@@ -82,12 +91,18 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-del
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/Nmap%20Blox.lua"))()
 
 ```
-
 ##
-`7.KIT DE SOBREVIVENCIA E TERROR:`
+`7. KIT DE SOBREVIVENCIA E TERROR:`
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/KIT%20DE%20SOBREVIVENCIA%20E%20TERROR.lua"))()
 
 ```
 ##
+`8. HK avançado:`
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/hk%20avan%C3%A7ado.lua"))()
+
+```
+--
