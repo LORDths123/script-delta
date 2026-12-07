@@ -22,7 +22,7 @@ Coleção de scripts universais em Lua para executores, feita por hobby, curiosi
 
 * **kit de sobrevivência e terror** (`kit de sobrevivência e terror`) - kit de sobrevivência para qualquer modo de jogo
 
-* ** hk avançado** (`HK avançado`) - uma versão de Hk avançado 
+* **hk avançado** (`HK avançado`) - uma versão de Hk avançado 
 
 ---
 
@@ -99,7 +99,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-del
 
 ```
 ##
-* **`8. HK avançado:`
+* **8. HK avançado:*
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/hk%20avan%C3%A7ado.lua"))()
