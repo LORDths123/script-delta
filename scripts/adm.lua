@@ -281,6 +281,7 @@ local BOX_STYLES = {
 }
 
 local LOCAL_TRAIL_COLOR = Color3.fromRGB(235, 165, 255)
+local SELF_AURA_COLOR = Color3.fromRGB(255, 255, 255)
 local EXPOSED_GREEN_COLOR = Color3.fromRGB(45, 255, 110)
 local DEFAULT_BOX_COLOR = Color3.fromRGB(225, 210, 255)
 local DEFAULT_LINE_COLOR = Color3.fromRGB(165, 130, 255)
@@ -369,6 +370,7 @@ local state = {
 	espDistance = true,
 	espExposedGreen = true,
 	espAura = true,
+	espSelfAura = true, -- Aura branca para o proprio personagem
 	espMaxDistance = math.huge,
 	espInterval = 0.02,
 
@@ -395,6 +397,7 @@ local state = {
 
 local playerStates = {} -- [Player] = trailState
 local espEntries = {} -- [Player] = drawing + highlight entry
+local selfAuraHighlight = nil -- Highlight branco exclusivo do proprio personagem
 local usedColorKeys = {} -- [string] = Player/string
 local connections = {}
 local charHookConns = {}
@@ -691,7 +694,7 @@ downHintLbl.Text = "DESCER"
 downHintLbl.TextColor3 = Color3.fromRGB(165, 215, 255)
 downHintLbl.Font = Enum.Font.GothamBold
 downHintLbl.TextSize = 9
-upHintLbl.Parent = verticalStickPad
+downHintLbl.Parent = verticalStickPad
 
 local verticalThumb = Instance.new("TextButton")
 verticalThumb.Name = "VerticalFlyThumb"
@@ -1895,7 +1898,52 @@ local function untrackPlayerTrail(plr)
 	releasePlayerColor(tState)
 end
 
--- 6. ESP Drawing Completo + ESP Aura propria do ESP
+-- 6. ESP Drawing Completo + ESP Aura propria (outros + aura branca no proprio personagem)
+local function ensureSelfAuraHighlight()
+	if selfAuraHighlight and selfAuraHighlight.Parent then
+		return selfAuraHighlight
+	end
+	local h = Instance.new("Highlight")
+	h.Name = "SelfWhiteEspAura_" .. tostring(localPlayer.UserId)
+	h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	h.FillColor = SELF_AURA_COLOR
+	h.FillTransparency = 0.78
+	h.OutlineColor = SELF_AURA_COLOR
+	h.OutlineTransparency = 0.05
+	h.Enabled = false
+	h.Parent = ensureEspAuraFolder()
+	selfAuraHighlight = h
+	return h
+end
+
+local function updateSelfEspAura()
+	local myChar = localPlayer.Character
+	local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+	local active = state.espSelfAura and (myChar ~= nil) and (myHum ~= nil) and (myHum.Health > 0)
+
+	if not active then
+		if selfAuraHighlight then
+			selfAuraHighlight.Enabled = false
+			selfAuraHighlight.Adornee = nil
+		end
+		return
+	end
+
+	local h = ensureSelfAuraHighlight()
+	h.Parent = ensureEspAuraFolder()
+	h.Adornee = myChar
+	h.FillColor = SELF_AURA_COLOR
+	h.OutlineColor = SELF_AURA_COLOR
+	h.Enabled = true
+end
+
+local function clearSelfEspAura()
+	if selfAuraHighlight then
+		selfAuraHighlight:Destroy()
+		selfAuraHighlight = nil
+	end
+end
+
 local function createCornerLines()
 	local corners = {}
 	for i = 1, 8 do
@@ -2016,7 +2064,7 @@ local function clearAllEsp()
 		clearEspEntry(entry)
 		espEntries[plr] = nil
 	end
-	if espAuraFolder then
+	if not state.espSelfAura and espAuraFolder then
 		espAuraFolder:Destroy()
 		espAuraFolder = nil
 	end
@@ -2073,6 +2121,8 @@ local function getLineOrigin(vp)
 end
 
 local function updateDrawingEsp()
+	updateSelfEspAura()
+
 	if not state.espEnabled then
 		for _, entry in pairs(espEntries) do
 			hideEspEntry(entry)
@@ -2917,6 +2967,15 @@ safeAddToggle(EspToggleSection, "EspAuraOwn", {
 	end,
 })
 
+safeAddToggle(EspToggleSection, "EspSelfAuraWhite", {
+	Text = "ESP Aura Branca (Meu Personagem)",
+	Default = true,
+	Callback = function(v)
+		state.espSelfAura = if v then true else false
+		updateSelfEspAura()
+	end,
+})
+
 safeAddToggle(EspToggleSection, "EspLine", {
 	Text = "ESP Linha",
 	Default = true,
@@ -3115,6 +3174,7 @@ if localPlayer.Character then
 	if state.invisibleEnabled then
 		bindInvisibilityWatchers(localPlayer.Character)
 	end
+	updateSelfEspAura()
 end
 
 table.insert(connections, Players.PlayerAdded:Connect(function(p)
@@ -3148,6 +3208,7 @@ table.insert(connections, localPlayer.CharacterAdded:Connect(function(char)
 	resetFlyVerticalAnalog()
 	refreshFlyFloatVisual()
 	task.spawn(bindLocalCharacterFly, char)
+	updateSelfEspAura()
 	if state.invisibleEnabled then
 		bindInvisibilityWatchers(char)
 		task.delay(0.25, function()
@@ -3159,6 +3220,10 @@ table.insert(connections, localPlayer.CharacterAdded:Connect(function(char)
 	if not state.spectateEnabled and not state.freeCamEnabled then
 		stopSpectate()
 	end
+end))
+
+table.insert(connections, localPlayer.CharacterRemoving:Connect(function()
+	updateSelfEspAura()
 end))
 
 table.insert(connections, RunService.Stepped:Connect(function()
@@ -3456,6 +3521,7 @@ local function cleanupAll()
 	state.keepFlyingOnGround = false
 	state.trailEnabled = false
 	state.espEnabled = false
+	state.espSelfAura = false
 
 	camera.CameraType = Enum.CameraType.Custom
 	local hum = localPlayer.Character and localPlayer.Character:FindFirstChildOfClass("Humanoid")
@@ -3491,6 +3557,11 @@ local function cleanupAll()
 	usedColorKeys[colorToKey(LOCAL_TRAIL_COLOR)] = "LOCAL_RESERVED"
 	clearAllWorldTrails()
 	clearAllEsp()
+	clearSelfEspAura()
+	if espAuraFolder then
+		espAuraFolder:Destroy()
+		espAuraFolder = nil
+	end
 
 	if flyFloatGui then
 		flyFloatGui:Destroy()
