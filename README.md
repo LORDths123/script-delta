@@ -128,7 +128,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-del
 * **`11.ADM`**
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/ADM.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/adm.lua"))()
 
 ```
 ##
