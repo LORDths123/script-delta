@@ -55,7 +55,7 @@ local state = {
 	espBoxFillEnabled = false,
 	espBodyPartsEnabled = false,
 	espLinesEnabled = false,
-	espLineOrigin = "Centro da Tela", -- "Centro da Tela", "Base da Tela", "Topo da Tela"
+	espLineOrigin = "Centro da Tela",
 	espVisibleColorOnly = true,
 	espLookColorEnabled = true,
 	espTeamCheck = true,
@@ -71,37 +71,32 @@ local state = {
 	aircraftBoostHK = false,
 	-- Kill Lock
 	killLockEnabled = false,
-	killLockMode = "Mais Proximo", -- "Mais Proximo" ou "Selecionado (Aba Players)"
-	killLockPart = "HumanoidRootPart", -- "HumanoidRootPart", "Head", "UpperTorso"
+	killLockMode = "Mais Proximo",
+	killLockPart = "HumanoidRootPart",
 	killLockDistance = 35,
 	killLockFrontOffset = 4.5,
 	killLockHeightOffset = 0,
 	killLockTeamCheck = true,
 	killLockHighlight = true,
 	killLockColor = Color3.fromRGB(255, 75, 115),
-	-- Players / Teleporte / Filtro
-	playerFilterText = "",
-	playerSortBy = "Nome", -- "Nome", "Mais Perto", "Vida"
-	tpMode = "Behind", -- "Land", "Behind", "In front", "Above"
-	tpOffsetDist = 4,
-	-- Wallpaper da UI (embaixo dos controles, sem cobrir textos ou botoes)
+	-- Wallpaper da UI
 	wallpaperEnabled = true,
 	wallpaperSource = "185d66fe96b85b3904884102e2eed441.jpg",
 	wallpaperTransparency = 0.55,
 	autoActivateLoaded = true,
-	silentFov = 260,
+	silentFov = 210,
 	aimbotFov = 180,
 	smoothness = 0.25,
-	predictionHK = 0.16,
+	predictionHK = 0.11,
 	predictionAimbot = 0.14,
 	espMaxDistance = 1500,
 	hkMaxDistance = 2500,
 	aimbotMaxDistance = 1200,
 	targetPartHK = "Head",
 	targetPartAimbot = "Head",
-	espColor = Color3.fromRGB(165, 115, 255),
-	espVisibleColor = Color3.fromRGB(255, 230, 80),
-	focusEspColor = Color3.fromRGB(255, 75, 115),
+	espColor = Color3.fromRGB(165, 115, 255), -- Atras da parede
+	espVisibleColor = Color3.fromRGB(80, 255, 145), -- Fora da parede (visivel)
+	focusEspColor = Color3.fromRGB(255, 75, 115), -- Ao olhar para o player
 	teamEspColor = Color3.fromRGB(95, 215, 255),
 	espTracerColor = Color3.fromRGB(255, 75, 115),
 	silentFovColor = Color3.fromRGB(85, 235, 165),
@@ -124,8 +119,6 @@ local profileStore: {
 
 local selectedProfileName: string = ""
 local draftProfileName: string = "Padrao"
-local selectedPlayerUserId: number? = nil
-local spectatingUserId: number? = nil
 
 local function colorToTable(c: Color3): { r: number, g: number, b: number }
 	return {
@@ -185,10 +178,6 @@ local function buildSnapshot(): { [string]: any }
 		killLockTeamCheck = state.killLockTeamCheck,
 		killLockHighlight = state.killLockHighlight,
 		killLockColor = colorToTable(state.killLockColor),
-		playerFilterText = state.playerFilterText,
-		playerSortBy = state.playerSortBy,
-		tpMode = state.tpMode,
-		tpOffsetDist = state.tpOffsetDist,
 		wallpaperEnabled = state.wallpaperEnabled,
 		wallpaperSource = state.wallpaperSource,
 		wallpaperTransparency = state.wallpaperTransparency,
@@ -339,7 +328,7 @@ local function applySnapshot(data: { [string]: any }, activateToggles: boolean)
 		state.espShowTool = data.espShowTool
 	end
 	if type(data.killLockMode) == "string" then
-		state.killLockMode = data.killLockMode
+		state.killLockMode = "Mais Proximo"
 	end
 	if type(data.killLockPart) == "string" then
 		state.killLockPart = data.killLockPart
@@ -364,18 +353,6 @@ local function applySnapshot(data: { [string]: any }, activateToggles: boolean)
 	end
 	if type(data.killLockHighlight) == "boolean" then
 		state.killLockHighlight = data.killLockHighlight
-	end
-	if type(data.playerFilterText) == "string" then
-		state.playerFilterText = data.playerFilterText
-	end
-	if type(data.playerSortBy) == "string" then
-		state.playerSortBy = data.playerSortBy
-	end
-	if type(data.tpMode) == "string" then
-		state.tpMode = data.tpMode
-	end
-	if type(data.tpOffsetDist) == "number" then
-		state.tpOffsetDist = math.clamp(data.tpOffsetDist, 1, 40)
 	end
 	if type(data.wallpaperEnabled) == "boolean" then
 		state.wallpaperEnabled = data.wallpaperEnabled
@@ -753,37 +730,46 @@ local function buildRaycastExclude(extraModel: Model?): { Instance }
 	return rayExclude
 end
 
-local function isWorldPointVisible(camPos: Vector3, worldPos: Vector3, targetChar: Model): boolean
+local function isPartClearFromCamera(camPos: Vector3, worldPos: Vector3, targetChar: Model): boolean
 	local delta = worldPos - camPos
 	local dist = delta.Magnitude
-	if dist <= 0.1 then
+	if dist <= 0.3 then
 		return true
 	end
 
 	rayParams.FilterDescendantsInstances = buildRaycastExclude(targetChar)
+	local dir = delta / dist
 	local curOrigin = camPos
 	local remaining = dist
 
-	for _ = 1, 5 do
-		local hit = Workspace:Raycast(curOrigin, delta.Unit * remaining, rayParams)
+	for _ = 1, 4 do
+		local hit = Workspace:Raycast(curOrigin, dir * remaining, rayParams)
 		if not hit then
 			return true
 		end
 		if hit.Instance:IsDescendantOf(targetChar) then
 			return true
 		end
-		local part = hit.Instance
-		local isGhostPart = part:IsA("BasePart") and (not part.CanCollide or part.LocalTransparencyModifier >= 0.95 or part.Transparency >= 0.95)
-		if not isGhostPart then
-			return false
-		end
-		local advance = (hit.Position - curOrigin).Magnitude + 0.15
-		if advance >= remaining then
+		local hitDist = (hit.Position - camPos).Magnitude
+		if hitDist >= dist - 0.5 then
 			return true
 		end
-		curOrigin = hit.Position + (delta.Unit * 0.15)
+		if hit.Instance:IsA("BasePart") then
+			local p = hit.Instance
+			local isPassThrough = (not p.CanCollide) or p.Transparency >= 0.92 or p.LocalTransparencyModifier >= 0.92
+			if not isPassThrough then
+				return false
+			end
+		else
+			return false
+		end
+		local stepDist = (hit.Position - curOrigin).Magnitude + 0.25
+		if stepDist >= remaining then
+			return true
+		end
+		curOrigin = hit.Position + (dir * 0.25)
 		remaining = dist - (curOrigin - camPos).Magnitude
-		if remaining <= 0.1 then
+		if remaining <= 0.25 then
 			return true
 		end
 	end
@@ -828,6 +814,14 @@ end
 
 local function isPlayerSeated(hum: Humanoid?): boolean
 	return hum ~= nil and (hum.SeatPart ~= nil or hum.Sit)
+end
+
+local function isPlayerAirborne(hum: Humanoid?): boolean
+	if not hum then
+		return false
+	end
+	local st = hum:GetState()
+	return st == Enum.HumanoidStateType.Freefall or st == Enum.HumanoidStateType.Jumping
 end
 
 local function getEquippedToolName(char: Model): string
@@ -881,18 +875,6 @@ local function releaseKillLock()
 	savedLockState = nil
 end
 
-local function getPlayerByUserId(userId: number?): Player?
-	if not userId then
-		return nil
-	end
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr.UserId == userId then
-			return plr
-		end
-	end
-	return nil
-end
-
 local function resolvePartInChar(char: Model, preferredName: string): BasePart?
 	local preferred = char:FindFirstChild(preferredName)
 	if not preferred and preferredName == "UpperTorso" then
@@ -915,24 +897,6 @@ end
 local function pickKillLockTarget(): (Player?, Model?, BasePart?)
 	local myRoot = getLocalRoot()
 	local myOrigin = if myRoot then myRoot.Position else (Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.Position or Vector3.zero)
-
-	if state.killLockMode == "Selecionado (Aba Players)" then
-		local chosen = getPlayerByUserId(selectedPlayerUserId)
-		if chosen and chosen ~= localPlayer then
-			if not (state.killLockTeamCheck and isSameTeam(chosen)) then
-				local char = chosen.Character
-				local hum = char and char:FindFirstChildOfClass("Humanoid")
-				local part = char and resolvePartInChar(char, state.killLockPart)
-				if char and hum and hum.Health > 0 and part then
-					local dist = (part.Position - myOrigin).Magnitude
-					if dist <= state.killLockDistance then
-						return chosen, char, part
-					end
-				end
-			end
-		end
-		return nil, nil, nil
-	end
 
 	local bestPlr: Player? = nil
 	local bestChar: Model? = nil
@@ -1029,98 +993,7 @@ local function stepKillLock()
 end
 
 -- =========================================================================
--- ESPECTAR (SEM TELEPORTAR O SEU BONECO) E TELEPORTE (ABA PLAYERS)
--- =========================================================================
-local function restoreCameraToLocalPlayer()
-	spectatingUserId = nil
-	local cam = Workspace.CurrentCamera
-	local char = localPlayer.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if cam and hum then
-		cam.CameraType = Enum.CameraType.Custom
-		cam.CameraSubject = hum
-	end
-end
-
-local function spectatePlayerById(userId: number?): boolean
-	local target = getPlayerByUserId(userId)
-	local cam = Workspace.CurrentCamera
-	if not target or target == localPlayer or not cam then
-		restoreCameraToLocalPlayer()
-		return false
-	end
-	local char = target.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not char or not hum or hum.Health <= 0 then
-		return false
-	end
-	spectatingUserId = target.UserId
-	selectedPlayerUserId = target.UserId
-	cam.CameraType = Enum.CameraType.Custom
-	cam.CameraSubject = hum
-	return true
-end
-
-local function stepSpectateGuard()
-	if not spectatingUserId then
-		return
-	end
-	local target = getPlayerByUserId(spectatingUserId)
-	local cam = Workspace.CurrentCamera
-	if not target or not cam then
-		restoreCameraToLocalPlayer()
-		return
-	end
-	local char = target.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if char and hum and hum.Health > 0 then
-		if cam.CameraType ~= Enum.CameraType.Custom then
-			cam.CameraType = Enum.CameraType.Custom
-		end
-		if cam.CameraSubject ~= hum then
-			cam.CameraSubject = hum
-		end
-	end
-end
-
-local function teleportToPlayer(target: Player?, mode: string, distOffset: number): boolean
-	if not target or target == localPlayer then
-		return false
-	end
-	local myRoot = getLocalRoot()
-	local char = target.Character
-	local targetRoot = char and char:FindFirstChild("HumanoidRootPart")
-	if not myRoot or not targetRoot or not targetRoot:IsA("BasePart") then
-		return false
-	end
-
-	local offset = math.max(1, distOffset)
-	local baseCf = targetRoot.CFrame
-	local destCf: CFrame
-
-	if mode == "Land" then
-		destCf = CFrame.new(targetRoot.Position + Vector3.new(0, 2.5, 0)) * baseCf.Rotation
-	elseif mode == "In front" then
-		local aheadPos = targetRoot.Position + (baseCf.LookVector * offset)
-		destCf = CFrame.lookAt(aheadPos, Vector3.new(targetRoot.Position.X, aheadPos.Y, targetRoot.Position.Z))
-	elseif mode == "Above" then
-		local abovePos = targetRoot.Position + Vector3.new(0, offset + 3, 0)
-		destCf = CFrame.lookAt(abovePos, targetRoot.Position)
-	else
-		local behindPos = targetRoot.Position - (baseCf.LookVector * offset)
-		destCf = CFrame.lookAt(behindPos, targetRoot.Position.X, behindPos.Y, targetRoot.Position.Z)
-	end
-
-	pcall(function()
-		myRoot.AssemblyLinearVelocity = Vector3.zero
-		myRoot.AssemblyAngularVelocity = Vector3.zero
-		myRoot.CFrame = destCf
-	end)
-	return true
-end
-
--- =========================================================================
--- ESP VISUALS (ESCALA DINAMICA PELA DISTANCIA + FORA/ATRAS DA PAREDE + OLHAR)
+-- ESP VISUALS (ESCALA DINAMICA + FORA/ATRAS DA PAREDE + COR AO OLHAR)
 -- =========================================================================
 local function hideVisualSet(set: EspVisualSet)
 	set.highlight.Enabled = false
@@ -1329,10 +1202,10 @@ type EspCandidate = {
 }
 
 local function checkCharacterVisible(camPos: Vector3, char: Model, root: BasePart, focusPart: BasePart): boolean
-	if isWorldPointVisible(camPos, focusPart.Position, char) then
+	if isPartClearFromCamera(camPos, focusPart.Position, char) then
 		return true
 	end
-	if isWorldPointVisible(camPos, root.Position, char) then
+	if isPartClearFromCamera(camPos, root.Position, char) then
 		return true
 	end
 	return false
@@ -1363,7 +1236,8 @@ local function collectAllEspTargets(cam: Camera): { EspCandidate }
 			local dist3D = (root.Position - origin).Magnitude
 			if dist3D <= state.espMaxDistance then
 				local _, onScreen = cam:WorldToViewportPoint(root.Position)
-				if onScreen then
+				local _, headOnScreen = cam:WorldToViewportPoint(focusPart.Position)
+				if onScreen or headOnScreen then
 					local visibleNow = checkCharacterVisible(camPos, char, root, focusPart)
 					table.insert(list, {
 						key = plr,
@@ -1390,23 +1264,27 @@ local function findLookedCandidate(cam: Camera, candidates: { EspCandidate }): E
 	local camPos = cam.CFrame.Position
 	local camDir = cam.CFrame.LookVector.Unit
 	local screenCenter = Vector2.new(cam.ViewportSize.X * 0.5, cam.ViewportSize.Y * 0.5)
-	local maxScreenPx = math.clamp(cam.ViewportSize.Y * 0.14, 55, 160)
+	local maxScreenPx = math.clamp(cam.ViewportSize.Y * 0.16, 65, 185)
 
 	local best: EspCandidate? = nil
 	local bestScore = math.huge
 
 	for _, cand in ipairs(candidates) do
-		local toTarget = cand.focusPart.Position - camPos
-		if toTarget.Magnitude > 0.001 then
-			local dot = camDir:Dot(toTarget.Unit)
-			local screenPt, onScreen = cam:WorldToViewportPoint(cand.focusPart.Position)
-			if onScreen and screenPt.Z > 0 and dot > 0.85 then
-				local pxDist = (Vector2.new(screenPt.X, screenPt.Y) - screenCenter).Magnitude
-				if pxDist <= maxScreenPx then
-					local score = pxDist - (dot * 40)
-					if score < bestScore then
-						bestScore = score
-						best = cand
+		local samplePoints = { cand.focusPart.Position, cand.root.Position }
+		for _, pt in ipairs(samplePoints) do
+			local toPt = pt - camPos
+			local dist = toPt.Magnitude
+			if dist > 0.01 then
+				local dot = camDir:Dot(toPt / dist)
+				local screenPt, onScreen = cam:WorldToViewportPoint(pt)
+				if onScreen and screenPt.Z > 0 and dot > 0.82 then
+					local pxDist = (Vector2.new(screenPt.X, screenPt.Y) - screenCenter).Magnitude
+					if pxDist <= maxScreenPx then
+						local score = pxDist - (dot * 60)
+						if score < bestScore then
+							bestScore = score
+							best = cand
+						end
 					end
 				end
 			end
@@ -1420,14 +1298,17 @@ local function getCandidateColor(cand: EspCandidate, isLooked: boolean): Color3
 	if cand.sameTeam then
 		return state.teamEspColor
 	end
-	if state.espLookColorEnabled and isLooked then
-		return state.focusEspColor
-	end
 	if state.espVisibleColorOnly then
 		if cand.isVisible then
+			if state.espLookColorEnabled and isLooked then
+				return state.focusEspColor
+			end
 			return state.espVisibleColor
 		end
 		return state.espColor
+	end
+	if state.espLookColorEnabled and isLooked then
+		return state.focusEspColor
 	end
 	return state.espColor
 end
@@ -1569,11 +1450,11 @@ local function renderCandidateEsp(cand: EspCandidate, cam: Camera, isLooked: boo
 		set.highlight.FillColor = col
 		set.highlight.OutlineColor = col
 		if state.espGlowEnabled then
-			set.highlight.FillTransparency = if isLooked then 0.42 else 0.62
+			set.highlight.FillTransparency = if isLooked then 0.35 else 0.58
 			set.highlight.OutlineTransparency = 0
 		else
-			set.highlight.FillTransparency = if isLooked then 0.58 else 0.84
-			set.highlight.OutlineTransparency = 0.15
+			set.highlight.FillTransparency = if isLooked then 0.55 else 0.8
+			set.highlight.OutlineTransparency = 0.1
 		end
 		set.highlight.Enabled = true
 	else
@@ -1644,6 +1525,7 @@ local function renderCandidateEsp(cand: EspCandidate, cam: Camera, isLooked: boo
 		local tagW = math.clamp(math.round(135 * distScale), 95, 200)
 		local tagH = math.clamp(math.round(14 * distScale), 12, 20)
 		set.topLabel.Text = topText
+		set.topLabel.TextColor3 = col
 		set.topLabel.TextSize = fontSize
 		set.topLabel.Size = UDim2.fromOffset(tagW, tagH)
 		set.topLabel.Position = UDim2.fromOffset(centerPt.X, topAnchorY)
@@ -1662,6 +1544,7 @@ local function renderCandidateEsp(cand: EspCandidate, cam: Camera, isLooked: boo
 	if state.espShowTool and centerOnScreen and centerPt.Z > 0 then
 		local toolFontSize = math.clamp(math.round(10 * distScale), 8, 14)
 		set.bottomToolLabel.Text = cand.toolName
+		set.bottomToolLabel.TextColor3 = col
 		set.bottomToolLabel.TextSize = toolFontSize
 		set.bottomToolLabel.Size = UDim2.fromOffset(math.clamp(math.round(115 * distScale), 80, 175), math.clamp(math.round(13 * distScale), 11, 18))
 		set.bottomToolLabel.Position = UDim2.fromOffset(centerPt.X, bottomAnchorY)
@@ -1700,18 +1583,14 @@ local function renderCandidateEsp(cand: EspCandidate, cam: Camera, isLooked: boo
 	end
 end
 
-local cachedEspCandidates: { EspCandidate } = {}
-
 local function refreshAllEsp()
 	local cam = Workspace.CurrentCamera
 	if not state.espEnabled or not cam then
-		table.clear(cachedEspCandidates)
 		clearAllEsp()
 		return
 	end
 
 	local allCandidates = collectAllEspTargets(cam)
-	cachedEspCandidates = allCandidates
 	local looked = findLookedCandidate(cam, allCandidates)
 	lookedTarget = if looked then looked.key else nil
 	lookedWorldPos = if looked then looked.focusPart.Position else nil
@@ -1732,30 +1611,15 @@ local function refreshAllEsp()
 	updateLookedTracer(cam)
 end
 
-local function stepEspRealtime(cam: Camera)
-	if not state.espEnabled or #cachedEspCandidates == 0 then
-		return
-	end
-	local looked = findLookedCandidate(cam, cachedEspCandidates)
-	lookedTarget = if looked then looked.key else nil
-	lookedWorldPos = if looked then looked.focusPart.Position else nil
-	local lineStart = getEspLineStart(cam)
-	for _, cand in ipairs(cachedEspCandidates) do
-		if cand.model.Parent and cand.root.Parent then
-			renderCandidateEsp(cand, cam, lookedTarget == cand.key, lineStart)
-		end
-	end
-	updateLookedTracer(cam)
-end
-
 -- =========================================================================
--- SILENT HK & AIMBOT (SEPARACAO TOTAL: WALLCHECK DO SISTEMA vs FOV WALLCHECK)
+-- SILENT HK (LEVE SEM TRAVAMENTO) & AIMBOT (SUAVIDADE PRESERVADA + PULO)
 -- =========================================================================
 local hookInstalled = false
 local inHook = false
 local oldNamecall: ((...any) -> ...any)? = nil
 local cachedSilentPos: Vector3? = nil
 local cachedAimbotPos: Vector3? = nil
+local cachedAimbotAirborne: boolean = false
 local silentFovHasTarget: boolean = false
 local aimbotFovHasTarget: boolean = false
 local lastAimScan = 0
@@ -1785,18 +1649,27 @@ local function computePredictedPoint(
 	root: BasePart?,
 	hum: Humanoid?,
 	dist3D: number,
-	predSec: number
+	predSec: number,
+	isSilentHk: boolean
 ): Vector3
 	local partVel = part.AssemblyLinearVelocity
 	local rootVel = if root then root.AssemblyLinearVelocity else partVel
 	local vel = if rootVel.Magnitude > partVel.Magnitude then rootVel else partVel
 	local speed = vel.Magnitude
-	local airborneBoost = state.aircraftBoostHK and isPlayerSeated(hum)
+	local seated = isPlayerSeated(hum)
+	local airborne = isPlayerAirborne(hum)
 
-	local speedScale = 1 + math.clamp(speed / (if airborneBoost then 24 else 38), 0, if airborneBoost then 1.25 else 0.65)
-	local distScale = 1 + math.clamp(dist3D / 140, 0, 0.45)
-	local effectiveLead = predSec * speedScale * distScale
-	return part.Position + (vel * effectiveLead)
+	if isSilentHk then
+		local hkSpeedScale = 1 + math.clamp(speed / (if seated and state.aircraftBoostHK then 28 else 55), 0, if seated and state.aircraftBoostHK then 0.85 else 0.35)
+		local hkDistScale = 1 + math.clamp(dist3D / 240, 0, 0.22)
+		local lead = predSec * hkSpeedScale * hkDistScale
+		return part.Position + (vel * lead)
+	end
+
+	local aimSpeedScale = 1 + math.clamp(speed / 45, 0, 0.45)
+	local airBonus = if airborne then 1.15 else 1.0
+	local lead = predSec * aimSpeedScale * airBonus
+	return part.Position + (vel * lead)
 end
 
 local function findExactTarget(
@@ -1806,21 +1679,24 @@ local function findExactTarget(
 	partName: string,
 	predSec: number,
 	useSystemWallCheck: boolean,
-	useFovWallCheck: boolean
-): (Player?, Vector3?, boolean)
+	useFovWallCheck: boolean,
+	isSilentHk: boolean
+): (Player?, Vector3?, boolean, boolean)
 	local cam = Workspace.CurrentCamera
 	if not cam then
-		return nil, nil, false
+		return nil, nil, false, false
 	end
 
 	local origin = getLocalOrigin(cam)
 	local camPos = cam.CFrame.Position
-	local center = Vector2.new(cam.ViewportSize.X * 0.5, cam.ViewportSize.Y * 0.5)
+	local centerX = cam.ViewportSize.X * 0.5
+	local centerY = cam.ViewportSize.Y * 0.5
 	local radiusPx = maxFovRadius * (cam.ViewportSize.Y / 720)
 	local maxDistSq = maxDist * maxDist
 
 	local bestPlr: Player? = nil
 	local bestPos: Vector3? = nil
+	local bestAirborne = false
 	local bestScore = math.huge
 	local fovTriggered = false
 
@@ -1843,18 +1719,20 @@ local function findExactTarget(
 				continue
 			end
 
-			local pxDist = (Vector2.new(screenPt.X, screenPt.Y) - center).Magnitude
+			local dx = screenPt.X - centerX
+			local dy = screenPt.Y - centerY
+			local pxDist = math.sqrt(dx * dx + dy * dy)
 			if pxDist > radiusPx then
 				continue
 			end
 
 			local dist3D = math.sqrt(distSq)
-			local aimPoint = computePredictedPoint(part, char:FindFirstChild("HumanoidRootPart") :: BasePart?, hum, dist3D, predSec)
+			local aimPoint = computePredictedPoint(part, char:FindFirstChild("HumanoidRootPart") :: BasePart?, hum, dist3D, predSec, isSilentHk)
 			local clearShot: boolean? = nil
 
 			local function checkVisible(): boolean
 				if clearShot == nil then
-					clearShot = isWorldPointVisible(camPos, aimPoint, char)
+					clearShot = isPartClearFromCamera(camPos, aimPoint, char) or isPartClearFromCamera(camPos, part.Position, char)
 				end
 				return clearShot :: boolean
 			end
@@ -1871,17 +1749,21 @@ local function findExactTarget(
 				continue
 			end
 
-			local seatPenalty = if isPlayerSeated(hum) then 32 else 0
-			local score = pxDist + (dist3D * 0.08) + seatPenalty
+			local airborne = isPlayerAirborne(hum)
+			local score = if isSilentHk
+				then (pxDist * 1.35) + (dist3D * 0.04)
+				else pxDist + (dist3D * 0.09)
+
 			if score < bestScore then
 				bestScore = score
 				bestPlr = plr
 				bestPos = aimPoint
+				bestAirborne = airborne
 			end
 		end
 	end
 
-	return bestPlr, bestPos, fovTriggered
+	return bestPlr, bestPos, fovTriggered, bestAirborne
 end
 
 local function scanAimTargets()
@@ -1893,7 +1775,8 @@ local function scanAimTargets()
 			state.targetPartHK,
 			state.predictionHK,
 			state.wallCheckHK,
-			state.fovWallCheckHK
+			state.fovWallCheckHK,
+			true
 		)
 		cachedSilentPos = if state.silentEnabled then hkPos else nil
 		silentFovHasTarget = hkFovActive
@@ -1903,19 +1786,22 @@ local function scanAimTargets()
 	end
 
 	if state.aimbotEnabled or state.showAimbotFov then
-		local _, abPos, abFovActive = findExactTarget(
+		local _, abPos, abFovActive, abAirborne = findExactTarget(
 			state.aimbotFov,
 			state.aimbotMaxDistance,
 			state.ignoreTeamAimbot,
 			state.targetPartAimbot,
 			state.predictionAimbot,
 			state.wallCheckAimbot,
-			state.fovWallCheckAimbot
+			state.fovWallCheckAimbot,
+			false
 		)
 		cachedAimbotPos = if state.aimbotEnabled then abPos else nil
+		cachedAimbotAirborne = abAirborne
 		aimbotFovHasTarget = abFovActive
 	else
 		cachedAimbotPos = nil
+		cachedAimbotAirborne = false
 		aimbotFovHasTarget = false
 	end
 end
@@ -1923,17 +1809,6 @@ end
 local function scanTargets()
 	scanAimTargets()
 	refreshAllEsp()
-end
-
-local function computePreciseDirection(originPos: Vector3, aimPos: Vector3, fallbackDir: Vector3?): Vector3
-	local delta = aimPos - originPos
-	if delta.Magnitude > 0.0001 then
-		return delta.Unit
-	end
-	if fallbackDir and fallbackDir.Magnitude > 0.0001 then
-		return fallbackDir.Unit
-	end
-	return Vector3.new(0, 0, -1)
 end
 
 local function installHKHook()
@@ -1955,49 +1830,56 @@ local function installHKHook()
 
 	hookInstalled = true
 	oldNamecall = hookFn(game, "__namecall", function(self: Instance, ...: any)
-		if inHook or not state.silentEnabled or self ~= Workspace or not cachedSilentPos then
+		local aimPos = cachedSilentPos
+		if inHook or not state.silentEnabled or self ~= Workspace or not aimPos then
 			return oldNamecall(self, ...)
 		end
 		if checkCallerFn and checkCallerFn() then
 			return oldNamecall(self, ...)
 		end
 
-		local aimPos = cachedSilentPos
-		inHook = true
 		local method = getNamecall()
-
 		if method == "Raycast" then
-			local args = { ... }
-			if typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
-				local orig: Vector3 = args[1]
-				local oldVec: Vector3 = args[2]
-				if oldVec.Magnitude >= 1.0 then
-					local dir = computePreciseDirection(orig, aimPos, oldVec)
-					args[2] = dir * oldVec.Magnitude
+			local a1, a2, a3 = ...
+			if typeof(a1) == "Vector3" and typeof(a2) == "Vector3" then
+				local len = a2.Magnitude
+				local toTarget = aimPos - a1
+				local distToTarget = toTarget.Magnitude
+				if len >= 0.5 and distToTarget > 0.001 and distToTarget <= len then
+					local dir = toTarget / distToTarget
+					inHook = true
+					local ok, res = pcall(oldNamecall, self, a1, dir * len, a3)
 					inHook = false
-					return oldNamecall(self, table.unpack(args))
+					if ok then
+						return res
+					end
 				end
 			end
 		elseif method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist" then
-			local args = { ... }
-			if typeof(args[1]) == "Ray" then
-				local oldRay: Ray = args[1]
-				if oldRay.Direction.Magnitude >= 1.0 then
-					local dir = computePreciseDirection(oldRay.Origin, aimPos, oldRay.Direction)
-					args[1] = Ray.new(oldRay.Origin, dir * oldRay.Direction.Magnitude)
+			local a1, a2, a3, a4 = ...
+			if typeof(a1) == "Ray" then
+				local len = a1.Direction.Magnitude
+				local toTarget = aimPos - a1.Origin
+				local distToTarget = toTarget.Magnitude
+				if len >= 0.5 and distToTarget > 0.001 and distToTarget <= len then
+					local dir = toTarget / distToTarget
+					local newRay = Ray.new(a1.Origin, dir * len)
+					inHook = true
+					local ok, res = pcall(oldNamecall, self, newRay, a2, a3, a4)
 					inHook = false
-					return oldNamecall(self, table.unpack(args))
+					if ok then
+						return res
+					end
 				end
 			end
 		end
 
-		inHook = false
 		return oldNamecall(self, ...)
 	end)
 end
 
 -- =========================================================================
--- ABAS SEPARADAS PARA CADA CONFIGURACAO
+-- ABAS (SEM ABA PLAYERS)
 -- =========================================================================
 local syncingUi = true
 
@@ -2005,7 +1887,6 @@ local TabSilentHK = Win:AddTab({ Title = "SilentAim HK", Icon = "crosshair", Col
 local TabAimbot = Win:AddTab({ Title = "Aimbot", Icon = "target", Columns = 1 })
 local TabKillLock = Win:AddTab({ Title = "Kill Lock", Icon = "lock", Columns = 1 })
 local TabVisuals = Win:AddTab({ Title = "Visuals", Icon = "eye", Columns = 1 })
-local TabPlayers = Win:AddTab({ Title = "Players", Icon = "users", Columns = 1 })
 local TabConfig = Win:AddTab({ Title = "Perfis", Icon = "settings", Columns = 1 })
 
 -- -------------------------------------------------------------------------
@@ -2013,7 +1894,7 @@ local TabConfig = Win:AddTab({ Title = "Perfis", Icon = "settings", Columns = 1 
 -- -------------------------------------------------------------------------
 local modSilent = TabSilentHK:AddModule({
 	Title = "SilentAim HK",
-	Description = "Redirecionamento silencioso de raycast",
+	Description = "Redirecionamento objetivo e leve de raycast",
 	Default = state.silentEnabled,
 	Callback = function(v: boolean)
 		if syncingUi then return end
@@ -2024,6 +1905,7 @@ local modSilent = TabSilentHK:AddModule({
 			scanAimTargets()
 		else
 			cachedSilentPos = nil
+			silentFovHasTarget = false
 		end
 	end,
 })
@@ -2259,8 +2141,8 @@ local modKillLock = TabKillLock:AddModule({
 
 local dKillLockMode = modKillLock:AddDropdown({
 	Title = "Alvo do Kill Lock",
-	Values = { "Mais Proximo", "Selecionado (Aba Players)" },
-	Default = state.killLockMode,
+	Values = { "Mais Proximo" },
+	Default = "Mais Proximo",
 	Callback = function(v: string)
 		state.killLockMode = v
 		releaseKillLock()
@@ -2673,256 +2555,6 @@ local aimbotFovActiveColorPicker = modEsp:AddColorpicker({
 	end,
 })
 
--- -------------------------------------------------------------------------
--- ABA 5: PLAYERS (FILTRO, ORDENACAO, WATCHING SEM TP E TELEPORT)
--- -------------------------------------------------------------------------
-local modPlayers = TabPlayers:AddModule({
-	Title = "Players",
-	Description = "Filtrar, ordenar, espectar e teleportar",
-	Default = true,
-})
-
-type PlayerEntry = {
-	plr: Player,
-	label: string,
-	dist: number,
-	hp: number,
-}
-
-local playerLabelMap: { [string]: number } = {}
-
-local function getSortedFilteredPlayerLabels(): { string }
-	table.clear(playerLabelMap)
-	local myRoot = getLocalRoot()
-	local myOrigin = if myRoot then myRoot.Position else Vector3.zero
-	local query = string.lower(string.match(state.playerFilterText, "^%s*(.-)%s*$") or "")
-
-	local entries: { PlayerEntry } = {}
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr == localPlayer then
-			continue
-		end
-		local lowerDisp = string.lower(plr.DisplayName)
-		local lowerName = string.lower(plr.Name)
-		if query ~= "" and not string.find(lowerDisp, query, 1, true) and not string.find(lowerName, query, 1, true) then
-			continue
-		end
-
-		local distVal = 999999
-		local hpVal = 0
-		local char = plr.Character
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		if hum then
-			hpVal = math.max(0, math.round(hum.Health))
-		end
-		if myRoot and root and root:IsA("BasePart") then
-			distVal = math.round((root.Position - myOrigin).Magnitude)
-		end
-
-		local distPart = if distVal < 999999 then (tostring(distVal) .. "m") else "-m"
-		local hpPart = if hum then (tostring(hpVal) .. "HP") else "0HP"
-		local lbl = plr.DisplayName .. " @" .. plr.Name .. " | " .. distPart .. " | " .. hpPart
-		table.insert(entries, {
-			plr = plr,
-			label = lbl,
-			dist = distVal,
-			hp = hpVal,
-		})
-	end
-
-	table.sort(entries, function(a: PlayerEntry, b: PlayerEntry): boolean
-		if state.playerSortBy == "Mais Perto" then
-			if a.dist ~= b.dist then
-				return a.dist < b.dist
-			end
-		elseif state.playerSortBy == "Vida" then
-			if a.hp ~= b.hp then
-				return a.hp > b.hp
-			end
-		end
-		return string.lower(a.plr.DisplayName) < string.lower(b.plr.DisplayName)
-	end)
-
-	local labels: { string } = {}
-	for _, item in ipairs(entries) do
-		playerLabelMap[item.label] = item.plr.UserId
-		table.insert(labels, item.label)
-	end
-
-	if #labels == 0 then
-		table.insert(labels, "(Nenhum jogador encontrado)")
-	end
-	return labels
-end
-
-local initialPlayerLabels = getSortedFilteredPlayerLabels()
-if selectedPlayerUserId == nil and playerLabelMap[initialPlayerLabels[1]] then
-	selectedPlayerUserId = playerLabelMap[initialPlayerLabels[1]]
-end
-
-local playerDropdown = modPlayers:AddDropdown({
-	Title = "Jogador",
-	Values = initialPlayerLabels,
-	Default = initialPlayerLabels[1],
-	Callback = function(v: string)
-		local uid = playerLabelMap[v]
-		if uid then
-			selectedPlayerUserId = uid
-			if spectatingUserId ~= nil then
-				spectatePlayerById(uid)
-			end
-		end
-	end,
-})
-
-local function refreshPlayerListUi(preferUserId: number?)
-	local labels = getSortedFilteredPlayerLabels()
-	local chosenLabel = labels[1]
-	if preferUserId then
-		for lbl, uid in pairs(playerLabelMap) do
-			if uid == preferUserId then
-				chosenLabel = lbl
-				break
-			end
-		end
-	end
-	selectedPlayerUserId = playerLabelMap[chosenLabel]
-	pcall(function()
-		if type(playerDropdown.Refresh) == "function" then
-			playerDropdown:Refresh(labels, false)
-		elseif type(playerDropdown.SetValues) == "function" then
-			playerDropdown:SetValues(labels)
-		end
-		playerDropdown:SetValue(chosenLabel)
-	end)
-end
-
-local iPlayerFilter = modPlayers:AddInput({
-	Title = "Filter by name",
-	Default = state.playerFilterText,
-	Placeholder = "Digite nome ou @usuario...",
-	Callback = function(v: string)
-		state.playerFilterText = v
-		if syncingUi then return end
-		refreshPlayerListUi(selectedPlayerUserId)
-	end,
-})
-
-local dPlayerSort = modPlayers:AddDropdown({
-	Title = "Sort by",
-	Values = { "Nome", "Mais Perto", "Vida" },
-	Default = state.playerSortBy,
-	Callback = function(v: string)
-		state.playerSortBy = v
-		if syncingUi then return end
-		refreshPlayerListUi(selectedPlayerUserId)
-	end,
-})
-
-modPlayers:AddButton({
-	Title = "Atualizar Lista",
-	Callback = function()
-		refreshPlayerListUi(selectedPlayerUserId)
-		OasisUI:Notify({
-			Title = "Players",
-			Content = "Lista atualizada.",
-			Duration = 2,
-		})
-	end,
-})
-
-modPlayers:AddButton({
-	Title = "Watching: Spectate Selected",
-	Callback = function()
-		local ok = spectatePlayerById(selectedPlayerUserId)
-		local target = getPlayerByUserId(selectedPlayerUserId)
-		OasisUI:Notify({
-			Title = "Watching",
-			Content = if ok and target then ("Espectando " .. target.DisplayName .. " (sem mover seu boneco).") else "Nao foi possivel espectar este jogador.",
-			Duration = 3,
-		})
-	end,
-})
-
-modPlayers:AddButton({
-	Title = "Watching: Next Player",
-	Callback = function()
-		local others: { Player } = {}
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= localPlayer then
-				table.insert(others, plr)
-			end
-		end
-		if #others == 0 then
-			OasisUI:Notify({ Title = "Watching", Content = "Nenhum outro jogador no servidor.", Duration = 2 })
-			return
-		end
-		local nextIdx = 1
-		local currentId = spectatingUserId or selectedPlayerUserId
-		for i, plr in ipairs(others) do
-			if plr.UserId == currentId then
-				nextIdx = (i % #others) + 1
-				break
-			end
-		end
-		local nextPlr = others[nextIdx]
-		selectedPlayerUserId = nextPlr.UserId
-		refreshPlayerListUi(nextPlr.UserId)
-		spectatePlayerById(nextPlr.UserId)
-		OasisUI:Notify({
-			Title = "Watching",
-			Content = "Espectando " .. nextPlr.DisplayName .. ".",
-			Duration = 2,
-		})
-	end,
-})
-
-modPlayers:AddButton({
-	Title = "Watching: Back to yourself (Stop)",
-	Callback = function()
-		restoreCameraToLocalPlayer()
-		OasisUI:Notify({
-			Title = "Watching",
-			Content = "Camera devolvida ao seu personagem.",
-			Duration = 2,
-		})
-	end,
-})
-
-local dTpMode = modPlayers:AddDropdown({
-	Title = "Teleporting to someone",
-	Values = { "Land", "Behind", "In front", "Above" },
-	Default = state.tpMode,
-	Callback = function(v: string)
-		state.tpMode = v
-	end,
-})
-
-local sTpDist = modPlayers:AddSlider({
-	Title = "This far from them (studs)",
-	Min = 1,
-	Max = 40,
-	Default = math.round(state.tpOffsetDist),
-	Rounding = 0,
-	Callback = function(v: number)
-		state.tpOffsetDist = v
-	end,
-})
-
-modPlayers:AddButton({
-	Title = "Teleport to Selected",
-	Callback = function()
-		local target = getPlayerByUserId(selectedPlayerUserId)
-		local ok = teleportToPlayer(target, state.tpMode, state.tpOffsetDist)
-		OasisUI:Notify({
-			Title = "Teleport",
-			Content = if ok and target then ("Teleportado (" .. state.tpMode .. ") para " .. target.DisplayName .. ".") else "Alvo invalido ou sem personagem.",
-			Duration = 3,
-		})
-	end,
-})
-
 local function setControlValue(ctrl: any, val: any)
 	if not ctrl then
 		return
@@ -2962,7 +2594,7 @@ local function syncControlsFromState()
 	setControlValue(tTeamAim, state.ignoreTeamAimbot)
 
 	setControlValue(modKillLock, state.killLockEnabled)
-	setControlValue(dKillLockMode, state.killLockMode)
+	setControlValue(dKillLockMode, "Mais Proximo")
 	setControlValue(dKillLockPart, state.killLockPart)
 	setControlValue(sKillLockDist, math.round(state.killLockDistance))
 	setControlValue(sKillLockFront, math.round(state.killLockFrontOffset))
@@ -2970,11 +2602,6 @@ local function syncControlsFromState()
 	setControlValue(tKillLockTeam, state.killLockTeamCheck)
 	setControlValue(tKillLockHighlight, state.killLockHighlight)
 	setControlValue(killLockColorPicker, state.killLockColor)
-
-	setControlValue(iPlayerFilter, state.playerFilterText)
-	setControlValue(dPlayerSort, state.playerSortBy)
-	setControlValue(dTpMode, state.tpMode)
-	setControlValue(sTpDist, math.round(state.tpOffsetDist))
 
 	setControlValue(modWallpaper, state.wallpaperEnabled)
 	setControlValue(iWallpaperSource, state.wallpaperSource)
@@ -3016,7 +2643,6 @@ local function syncControlsFromState()
 	applyWallpaperVisuals()
 	releaseKillLock()
 	stepKillLock()
-	refreshPlayerListUi(selectedPlayerUserId)
 	scanTargets()
 
 	task.defer(function()
@@ -3025,7 +2651,7 @@ local function syncControlsFromState()
 end
 
 -- -------------------------------------------------------------------------
--- ABA 6: PERFIS E OTIMIZACAO
+-- ABA 5: PERFIS E OTIMIZACAO
 -- -------------------------------------------------------------------------
 local modConfig = TabConfig:AddModule({
 	Title = "Perfis e Otimizacao",
@@ -3212,15 +2838,6 @@ modConfig:AddButton({
 })
 
 local conns: { RBXScriptConnection } = {}
-local lastPlayerListRefresh = 0
-
-table.insert(conns, Players.PlayerAdded:Connect(function(plr: Player)
-	local now = os.clock()
-	if now - lastPlayerListRefresh >= 0.4 then
-		lastPlayerListRefresh = now
-		refreshPlayerListUi(selectedPlayerUserId)
-	end
-end))
 
 table.insert(conns, Players.PlayerRemoving:Connect(function(plr: Player)
 	destroyVisualFor(plr)
@@ -3231,41 +2848,22 @@ table.insert(conns, Players.PlayerRemoving:Connect(function(plr: Player)
 	if lockedPlayer == plr then
 		releaseKillLock()
 	end
-	if spectatingUserId == plr.UserId then
-		restoreCameraToLocalPlayer()
-	end
-	if selectedPlayerUserId == plr.UserId then
-		selectedPlayerUserId = nil
-	end
-	refreshPlayerListUi(selectedPlayerUserId)
-end))
-
-table.insert(conns, localPlayer.CharacterAdded:Connect(function()
-	if spectatingUserId ~= nil then
-		task.defer(function()
-			if spectatingUserId ~= nil then
-				spectatePlayerById(spectatingUserId)
-			end
-		end)
-	end
 end))
 
 table.insert(conns, RunService.RenderStepped:Connect(function(dt: number)
 	local now = os.clock()
-	if (state.silentEnabled or state.aimbotEnabled or state.showSilentFov or state.showAimbotFov) and (now - lastAimScan >= 0.025) then
+	if (state.silentEnabled or state.aimbotEnabled or state.showSilentFov or state.showAimbotFov) and (now - lastAimScan >= 0.02) then
 		lastAimScan = now
 		scanAimTargets()
 	end
-	if state.espEnabled and (now - lastEspScan >= 0.035) then
+	if state.espEnabled and (now - lastEspScan >= 0.04) then
 		lastEspScan = now
 		refreshAllEsp()
 	elseif not state.espEnabled and next(visualMap) ~= nil then
-		table.clear(cachedEspCandidates)
 		clearAllEsp()
 	end
 
 	stepKillLock()
-	stepSpectateGuard()
 
 	silentFovStroke.Color = if silentFovHasTarget then state.silentFovActiveColor else state.silentFovColor
 	aimbotFovStroke.Color = if aimbotFovHasTarget then state.aimbotFovActiveColor else state.aimbotFovColor
@@ -3274,7 +2872,8 @@ table.insert(conns, RunService.RenderStepped:Connect(function(dt: number)
 		local cam = Workspace.CurrentCamera
 		if cam then
 			local safeDt = math.clamp(dt, 1 / 240, 0.05)
-			local aggroBoost = math.clamp(state.smoothness * 28, 0.8, 28)
+			local jumpFactor = if cachedAimbotAirborne then 1.35 else 1.0
+			local aggroBoost = math.clamp(state.smoothness * 28 * jumpFactor, 0.8, 34)
 			local stepAlpha = 1 - math.exp(-aggroBoost * safeDt)
 			local currentPos = cam.CFrame.Position
 			local targetLook = CFrame.lookAt(currentPos, cachedAimbotPos)
@@ -3305,12 +2904,6 @@ table.insert(conns, RunService.RenderStepped:Connect(function(dt: number)
 		aimbotFovCircle.Size = UDim2.fromOffset(aimDiam, aimDiam)
 		aimbotFovCircle.Position = center
 	end
-
-	if state.espEnabled then
-		stepEspRealtime(cam)
-	else
-		lookedTracerLine.Visible = false
-	end
 end))
 
 task.defer(function()
@@ -3320,10 +2913,9 @@ end)
 
 syncControlsFromState()
 refreshProfileDropdown(selectedProfileName)
-refreshPlayerListUi(selectedPlayerUserId)
 
 OasisUI:Notify({
 	Title = "SilentHK + Aimbot",
-	Content = if profileStore.autoStartName then ("Auto-iniciado: " .. profileStore.autoStartName) else "OasisUI pronta com ESP Fora/Atras, Cor ao Olhar e Glow.",
+	Content = if profileStore.autoStartName then ("Auto-iniciado: " .. profileStore.autoStartName) else "OasisUI pronta com scan em 0.02s.",
 	Duration = 3,
 })
