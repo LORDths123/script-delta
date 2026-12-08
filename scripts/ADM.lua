@@ -1,7 +1,6 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local TeleportService = game:GetService("TeleportService")
 
 local localPlayer = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -68,7 +67,7 @@ if not Velvet then
 			gui.Parent = playerGui
 
 			local main = Instance.new("Frame")
-			main.Size = UDim2.fromOffset(310, 360)
+			main.Size = UDim2.fromOffset(310, 340)
 			main.Position = UDim2.fromOffset(20, 90)
 			main.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
 			main.BorderSizePixel = 0
@@ -196,7 +195,7 @@ if not Velvet then
 				AddTab = function(_, tabName)
 					local scroll = Instance.new("ScrollingFrame")
 					scroll.Size = UDim2.fromScale(1, 1)
-					scroll.CanvasSize = UDim2.fromOffset(0, 520)
+					scroll.CanvasSize = UDim2.fromOffset(0, 420)
 					scroll.ScrollBarThickness = 3
 					scroll.BackgroundTransparency = 1
 					scroll.Visible = (#tabs == 0)
@@ -207,7 +206,7 @@ if not Velvet then
 					sLay.Parent = scroll
 
 					local tabBtn = Instance.new("TextButton")
-					tabBtn.Size = UDim2.fromOffset(72, 24)
+					tabBtn.Size = UDim2.fromOffset(92, 24)
 					tabBtn.BackgroundColor3 = (#tabs == 0) and Color3.fromRGB(75, 100, 180) or Color3.fromRGB(35, 39, 50)
 					tabBtn.Text = tabName
 					tabBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -285,8 +284,6 @@ local LOCAL_TRAIL_COLOR = Color3.fromRGB(235, 165, 255)
 local EXPOSED_GREEN_COLOR = Color3.fromRGB(45, 255, 110)
 local DEFAULT_BOX_COLOR = Color3.fromRGB(225, 210, 255)
 local DEFAULT_LINE_COLOR = Color3.fromRGB(165, 130, 255)
-local BASE_GRAVITY = workspace.Gravity
-local LOW_GRAVITY = 45
 
 local DISTINCT_NEON_COLORS = {
 	Color3.fromRGB(255, 45, 85),
@@ -350,10 +347,6 @@ local state = {
 
 	noclipEnabled = false,
 	invisibleEnabled = false,
-	lowGravityEnabled = false,
-	hitboxExpandEnabled = false,
-	hitboxSize = 7,
-	camFov = 70,
 
 	trailEnabled = false,
 	onlyLocalPlayer = false,
@@ -386,9 +379,6 @@ local state = {
 	searchFilter = "",
 
 	freeCamEnabled = false,
-	freeCamJoystickEnabled = true,
-	freeCamJoyVector = Vector2.zero, -- X: direita/esquerda, Y: frente/tras
-	freeCamVertHold = 0, -- -1 descer, +1 subir
 	freeCamSpeed = 52,
 	freeCamSensitivity = 0.0038,
 	freeCamYaw = 0,
@@ -403,7 +393,6 @@ local state = {
 local playerStates = {} -- [Player] = trailState
 local espEntries = {} -- [Player] = drawing + highlight entry
 local usedColorKeys = {} -- [string] = Player/string
-local savedRootSizes = {} -- [BasePart] = Vector3
 local connections = {}
 local charHookConns = {}
 local savedTransparency = {}
@@ -454,6 +443,7 @@ local function getTargetAnchorPos(target)
 	return nil
 end
 
+-- Ajuste leve e pontual: apenas pausa deslocamento do humanoid enquanto a camera livre roda
 local function applyFreeCamCharacterPause(active)
 	local char = localPlayer.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -546,72 +536,6 @@ local function applyJumpPowerToHumanoid(hum, boostImpulse)
 			root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, state.jumpPowerValue, root.AssemblyLinearVelocity.Z)
 		end
 	end
-end
-
-local function applyGravityState()
-	workspace.Gravity = if state.lowGravityEnabled then LOW_GRAVITY else BASE_GRAVITY
-end
-
-local function applyCameraFov()
-	if camera then
-		camera.FieldOfView = state.camFov
-	end
-end
-
-local function restoreHitboxSizes()
-	for part, origSize in pairs(savedRootSizes) do
-		if part and part.Parent then
-			pcall(function()
-				part.Size = origSize
-				part.CanCollide = false
-			end)
-		end
-		savedRootSizes[part] = nil
-	end
-end
-
-local function syncHitboxSizes()
-	if not state.hitboxExpandEnabled then
-		restoreHitboxSizes()
-		return
-	end
-
-	local targetVec = Vector3.new(state.hitboxSize, state.hitboxSize, state.hitboxSize)
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= localPlayer and plr.Character then
-			local root = plr.Character:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") then
-				if savedRootSizes[root] == nil then
-					savedRootSizes[root] = root.Size
-				end
-				pcall(function()
-					root.Size = targetVec
-					root.CanCollide = false
-				end)
-			end
-		end
-	end
-end
-
-local function triggerFastRespawn()
-	local char = localPlayer.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if hum then
-		pcall(function()
-			hum.Health = 0
-			hum:ChangeState(Enum.HumanoidStateType.Dead)
-		end)
-	end
-end
-
-local function triggerServerRejoin()
-	pcall(function()
-		if game.JobId and game.JobId ~= "" then
-			TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, localPlayer)
-		else
-			TeleportService:Teleport(game.PlaceId, localPlayer)
-		end
-	end)
 end
 
 -- 3. Botoes flutuantes FLY, PLANAR, PARADO, CHAO e Alavanca exclusiva do Fly
@@ -752,112 +676,6 @@ verticalThumb.BorderSizePixel = 0
 verticalThumb.AutoButtonColor = false
 verticalThumb.Parent = verticalStickPad
 Instance.new("UICorner", verticalThumb).CornerRadius = UDim.new(1, 0)
-
--- Botao flutuante sempre disponivel para ligar/desligar Camera Livre + controles quando ativa
-local freeCamMasterGui = Instance.new("ScreenGui")
-freeCamMasterGui.Name = "SemiAdminFreeCamMasterGui"
-freeCamMasterGui.ResetOnSpawn = false
-freeCamMasterGui.DisplayOrder = 27
-freeCamMasterGui.Enabled = true
-freeCamMasterGui.Parent = playerGui
-
-local freeCamToggleFloatBtn = Instance.new("TextButton")
-freeCamToggleFloatBtn.Name = "FreeCamMasterToggleBtn"
-freeCamToggleFloatBtn.Size = UDim2.fromOffset(124, 38)
-freeCamToggleFloatBtn.Position = UDim2.new(0.79, -62, 0.14, -19)
-freeCamToggleFloatBtn.BackgroundColor3 = Color3.fromRGB(45, 95, 165)
-freeCamToggleFloatBtn.Text = "CAM LIVRE: OFF"
-freeCamToggleFloatBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-freeCamToggleFloatBtn.Font = Enum.Font.GothamBlack
-freeCamToggleFloatBtn.TextSize = 11
-freeCamToggleFloatBtn.BorderSizePixel = 0
-freeCamToggleFloatBtn.Active = true
-freeCamToggleFloatBtn.Draggable = true
-freeCamToggleFloatBtn.Parent = freeCamMasterGui
-Instance.new("UICorner", freeCamToggleFloatBtn).CornerRadius = UDim.new(0, 10)
-
-local freeCamToggleFloatStroke = Instance.new("UIStroke")
-freeCamToggleFloatStroke.Color = Color3.fromRGB(150, 190, 255)
-freeCamToggleFloatStroke.Thickness = 1.5
-freeCamToggleFloatStroke.Parent = freeCamToggleFloatBtn
-
-local freeCamJoyToggleBtn = Instance.new("TextButton")
-freeCamJoyToggleBtn.Name = "FreeCamJoystickToggleBtn"
-freeCamJoyToggleBtn.Size = UDim2.fromOffset(124, 36)
-freeCamJoyToggleBtn.Position = UDim2.new(0.22, -62, 0.50, -18)
-freeCamJoyToggleBtn.BackgroundColor3 = Color3.fromRGB(30, 175, 125)
-freeCamJoyToggleBtn.Text = "FC JOY: ON"
-freeCamJoyToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-freeCamJoyToggleBtn.Font = Enum.Font.GothamBlack
-freeCamJoyToggleBtn.TextSize = 11
-freeCamJoyToggleBtn.BorderSizePixel = 0
-freeCamJoyToggleBtn.Active = true
-freeCamJoyToggleBtn.Draggable = true
-freeCamJoyToggleBtn.Visible = false
-freeCamJoyToggleBtn.Parent = freeCamMasterGui
-Instance.new("UICorner", freeCamJoyToggleBtn).CornerRadius = UDim.new(0, 10)
-
-local freeCamJoyToggleStroke = Instance.new("UIStroke")
-freeCamJoyToggleStroke.Color = Color3.fromRGB(165, 255, 225)
-freeCamJoyToggleStroke.Thickness = 1.5
-freeCamJoyToggleStroke.Parent = freeCamJoyToggleBtn
-
-local freeCamJoyPad = Instance.new("Frame")
-freeCamJoyPad.Name = "FreeCamVirtualJoystickPad"
-freeCamJoyPad.Size = UDim2.fromOffset(108, 108)
-freeCamJoyPad.Position = UDim2.new(0.22, -54, 0.67, -54)
-freeCamJoyPad.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
-freeCamJoyPad.BackgroundTransparency = 0.22
-freeCamJoyPad.BorderSizePixel = 0
-freeCamJoyPad.Active = true
-freeCamJoyPad.Visible = false
-freeCamJoyPad.Parent = freeCamMasterGui
-Instance.new("UICorner", freeCamJoyPad).CornerRadius = UDim.new(1, 0)
-
-local freeCamJoyPadStroke = Instance.new("UIStroke")
-freeCamJoyPadStroke.Color = Color3.fromRGB(70, 215, 165)
-freeCamJoyPadStroke.Thickness = 1.6
-freeCamJoyPadStroke.Parent = freeCamJoyPad
-
-local freeCamJoyThumb = Instance.new("TextButton")
-freeCamJoyThumb.Name = "FreeCamVirtualJoystickThumb"
-freeCamJoyThumb.Size = UDim2.fromOffset(42, 42)
-freeCamJoyThumb.Position = UDim2.new(0.5, -21, 0.5, -21)
-freeCamJoyThumb.BackgroundColor3 = Color3.fromRGB(30, 175, 125)
-freeCamJoyThumb.Text = "CAM"
-freeCamJoyThumb.TextColor3 = Color3.fromRGB(255, 255, 255)
-freeCamJoyThumb.Font = Enum.Font.GothamBlack
-freeCamJoyThumb.TextSize = 10
-freeCamJoyThumb.BorderSizePixel = 0
-freeCamJoyThumb.AutoButtonColor = false
-freeCamJoyThumb.Parent = freeCamJoyPad
-Instance.new("UICorner", freeCamJoyThumb).CornerRadius = UDim.new(1, 0)
-
-local freeCamUpBtn = Instance.new("TextButton")
-freeCamUpBtn.Size = UDim2.fromOffset(44, 34)
-freeCamUpBtn.Position = UDim2.new(0.22, 62, 0.63, -17)
-freeCamUpBtn.BackgroundColor3 = Color3.fromRGB(45, 130, 225)
-freeCamUpBtn.Text = "+Y"
-freeCamUpBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-freeCamUpBtn.Font = Enum.Font.GothamBlack
-freeCamUpBtn.TextSize = 12
-freeCamUpBtn.BorderSizePixel = 0
-freeCamUpBtn.Visible = false
-freeCamUpBtn.Parent = freeCamMasterGui
-Instance.new("UICorner", freeCamUpBtn).CornerRadius = UDim.new(0, 8)
-
-local freeCamDownBtn = Instance.new("TextButton")
-freeCamDownBtn.Size = UDim2.fromOffset(44, 34)
-freeCamDownBtn.Position = UDim2.new(0.22, 62, 0.72, -17)
-freeCamDownBtn.BackgroundColor3 = Color3.fromRGB(45, 130, 225)
-freeCamDownBtn.Text = "-Y"
-freeCamDownBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-freeCamDownBtn.Font = Enum.Font.GothamBlack
-freeCamDownBtn.TextSize = 12
-freeCamDownBtn.BorderSizePixel = 0
-freeCamDownBtn.Visible = false
-freeCamDownBtn.Parent = freeCamMasterGui
-Instance.new("UICorner", freeCamDownBtn).CornerRadius = UDim.new(0, 8)
 
 -- Botoes flutuantes proprios de SPEED, PULAR e Botao Redondo proprio (ciclo: SPEED -> JUMP -> SOME -> SPEED -> JUMP -> SOME)
 local powerButtonsGui = Instance.new("ScreenGui")
@@ -1028,98 +846,7 @@ end)
 
 local activeFlyVerticalInput = nil
 local activePowerInput = nil
-local activeFreeCamJoyInput = nil
-local activeFreeCamLookInput = nil
 local maxVerticalOffset = 38
-local maxFreeCamJoyOffset = 33
-
-local function resetFreeCamJoystick()
-	activeFreeCamJoyInput = nil
-	state.freeCamJoyVector = Vector2.zero
-	freeCamJoyThumb.Position = UDim2.new(0.5, -21, 0.5, -21)
-end
-
-local function updateFreeCamJoystickFromScreenPos(screenPos)
-	local padPos = freeCamJoyPad.AbsolutePosition
-	local padSize = freeCamJoyPad.AbsoluteSize
-	if padSize.X <= 1 or padSize.Y <= 1 then
-		return
-	end
-	local center = padPos + (padSize * 0.5)
-	local rawDelta = Vector2.new(screenPos.X - center.X, screenPos.Y - center.Y)
-	local dist = rawDelta.Magnitude
-	local clampedDelta = if dist > maxFreeCamJoyOffset and dist > 0.001 then (rawDelta.Unit * maxFreeCamJoyOffset) else rawDelta
-
-	freeCamJoyThumb.Position = UDim2.new(0.5, clampedDelta.X - 21, 0.5, clampedDelta.Y - 21)
-	state.freeCamJoyVector = Vector2.new(
-		clampedDelta.X / maxFreeCamJoyOffset,
-		-clampedDelta.Y / maxFreeCamJoyOffset
-	)
-end
-
-freeCamToggleFloatBtn.MouseButton1Click:Connect(function()
-	if setFreeCamEnabled then
-		setFreeCamEnabled(not state.freeCamEnabled)
-	end
-end)
-
-freeCamJoyToggleBtn.MouseButton1Click:Connect(function()
-	state.freeCamJoystickEnabled = not state.freeCamJoystickEnabled
-	if not state.freeCamJoystickEnabled then
-		resetFreeCamJoystick()
-	end
-	if refreshFreeCamVisual then
-		refreshFreeCamVisual()
-	end
-end)
-
-freeCamJoyThumb.InputBegan:Connect(function(input)
-	if not state.freeCamEnabled or not state.freeCamJoystickEnabled then
-		return
-	end
-	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-		activeFreeCamJoyInput = input
-		updateFreeCamJoystickFromScreenPos(input.Position)
-	end
-end)
-
-freeCamJoyPad.InputBegan:Connect(function(input)
-	if not state.freeCamEnabled or not state.freeCamJoystickEnabled then
-		return
-	end
-	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-		activeFreeCamJoyInput = input
-		updateFreeCamJoystickFromScreenPos(input.Position)
-	end
-end)
-
-freeCamUpBtn.MouseButton1Down:Connect(function()
-	state.freeCamVertHold = 1
-end)
-freeCamUpBtn.MouseButton1Up:Connect(function()
-	if state.freeCamVertHold == 1 then
-		state.freeCamVertHold = 0
-	end
-end)
-freeCamUpBtn.MouseLeave:Connect(function()
-	if state.freeCamVertHold == 1 then
-		state.freeCamVertHold = 0
-	end
-end)
-
-freeCamDownBtn.MouseButton1Down:Connect(function()
-	state.freeCamVertHold = -1
-end)
-freeCamDownBtn.MouseButton1Up:Connect(function()
-	if state.freeCamVertHold == -1 then
-		state.freeCamVertHold = 0
-	end
-end)
-freeCamDownBtn.MouseLeave:Connect(function()
-	if state.freeCamVertHold == -1 then
-		state.freeCamVertHold = 0
-	end
-end)
 
 local function resetFlyVerticalAnalog()
 	activeFlyVerticalInput = nil
@@ -1373,14 +1100,6 @@ powerStickPad.InputBegan:Connect(function(input)
 	end
 end)
 
-table.insert(connections, UserInputService.InputBegan:Connect(function(input)
-	if state.freeCamEnabled and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-		if activeFreeCamJoyInput == nil and activeFreeCamLookInput == nil then
-			activeFreeCamLookInput = input
-		end
-	end
-end))
-
 table.insert(connections, UserInputService.InputChanged:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement then
 		if activeFlyVerticalInput and input == activeFlyVerticalInput then
@@ -1389,17 +1108,10 @@ table.insert(connections, UserInputService.InputChanged:Connect(function(input)
 		if activePowerInput and input == activePowerInput then
 			updatePowerAnalogFromY(input.Position.Y)
 		end
-		if activeFreeCamJoyInput and input == activeFreeCamJoyInput then
-			updateFreeCamJoystickFromScreenPos(input.Position)
-		elseif state.freeCamEnabled and (not activeFreeCamJoyInput or input ~= activeFreeCamJoyInput) then
-			if activeFreeCamLookInput == nil then
-				activeFreeCamLookInput = input
-			end
-			if input == activeFreeCamLookInput then
-				local delta = input.Delta
-				state.freeCamYaw -= delta.X * state.freeCamSensitivity
-				state.freeCamPitch = math.clamp(state.freeCamPitch - delta.Y * state.freeCamSensitivity, math.rad(-85), math.rad(85))
-			end
+		if state.freeCamEnabled and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Delta
+			state.freeCamYaw -= delta.X * state.freeCamSensitivity
+			state.freeCamPitch = math.clamp(state.freeCamPitch - delta.Y * state.freeCamSensitivity, math.rad(-85), math.rad(85))
 		end
 	end
 end))
@@ -1410,12 +1122,6 @@ table.insert(connections, UserInputService.InputEnded:Connect(function(input)
 	end
 	if activePowerInput and input == activePowerInput then
 		resetPowerAnalogThumb()
-	end
-	if activeFreeCamJoyInput and input == activeFreeCamJoyInput then
-		resetFreeCamJoystick()
-	end
-	if activeFreeCamLookInput and input == activeFreeCamLookInput then
-		activeFreeCamLookInput = nil
 	end
 end))
 
@@ -2499,7 +2205,6 @@ local TrailTab = Window:AddTab("Trilha", "sparkles")
 local SpecTab = Window:AddTab("Espec", "user")
 
 local MoveSection = MainTab:AddSection("Movimentacao & Estado")
-local AdmSection = MainTab:AddSection("Funcoes ADM")
 local EspToggleSection = EspTab:AddSection("ESP Drawing & Aura")
 local EspStyleSection = EspTab:AddSection("Estilo Caixa, Linha & Alcance")
 local TrailSection = TrailTab:AddSection("Trilha 3D (Mundo)")
@@ -2598,7 +2303,7 @@ infoHpLabel.BackgroundTransparency = 1
 infoHpLabel.Text = "Vida: -"
 infoHpLabel.TextColor3 = Color3.fromRGB(120, 230, 150)
 infoHpLabel.TextXAlignment = Enum.TextXAlignment.Left
-infoNameLabel.Font = Enum.Font.GothamBold
+infoHpLabel.Font = Enum.Font.GothamBold
 infoHpLabel.TextSize = 13
 infoHpLabel.Parent = specFrame
 
@@ -2673,39 +2378,17 @@ playerListLayout.Parent = playerListScroll
 
 -- 10. Funcoes de Espec, Camera Livre e Invisibilidade
 refreshFreeCamVisual = function()
-	freeCamMasterGui.Enabled = true
-	freeCamJoyPad.Visible = state.freeCamEnabled and state.freeCamJoystickEnabled
-	freeCamJoyToggleBtn.Visible = state.freeCamEnabled
-	freeCamUpBtn.Visible = state.freeCamEnabled
-	freeCamDownBtn.Visible = state.freeCamEnabled
-
-	if state.freeCamJoystickEnabled then
-		freeCamJoyToggleBtn.Text = "FC JOY: ON"
-		freeCamJoyToggleBtn.BackgroundColor3 = Color3.fromRGB(30, 175, 125)
-		freeCamJoyToggleStroke.Color = Color3.fromRGB(165, 255, 225)
-	else
-		freeCamJoyToggleBtn.Text = "FC JOY: OFF"
-		freeCamJoyToggleBtn.BackgroundColor3 = Color3.fromRGB(48, 54, 70)
-		freeCamJoyToggleStroke.Color = Color3.fromRGB(130, 145, 175)
-	end
-
 	if state.freeCamEnabled then
-		freeCamToggleFloatBtn.Text = "CAM LIVRE: ON"
-		freeCamToggleFloatBtn.BackgroundColor3 = Color3.fromRGB(30, 175, 125)
-		freeCamToggleFloatStroke.Color = Color3.fromRGB(165, 255, 225)
 		if freeCamSpecBtn then
-			freeCamSpecBtn.Text = "CAMERA LIVRE: ON (JOYSTICK)"
+			freeCamSpecBtn.Text = "CAMERA LIVRE: ON (SOLTA)"
 			freeCamSpecBtn.BackgroundColor3 = Color3.fromRGB(30, 175, 125)
 		end
 		if freeCamMenuBtn then
 			pcall(function()
-				freeCamMenuBtn.Text = "Camera Livre: ON (Joystick)"
+				freeCamMenuBtn.Text = "Camera Livre: ON (Solta)"
 			end)
 		end
 	else
-		freeCamToggleFloatBtn.Text = "CAM LIVRE: OFF"
-		freeCamToggleFloatBtn.BackgroundColor3 = Color3.fromRGB(45, 95, 165)
-		freeCamToggleFloatStroke.Color = Color3.fromRGB(150, 190, 255)
 		if freeCamSpecBtn then
 			freeCamSpecBtn.Text = "CAMERA LIVRE: OFF"
 			freeCamSpecBtn.BackgroundColor3 = Color3.fromRGB(45, 95, 165)
@@ -2773,9 +2456,6 @@ setFreeCamEnabled = function(enabled)
 		return
 	end
 	state.freeCamEnabled = nextState
-	resetFreeCamJoystick()
-	activeFreeCamLookInput = nil
-	state.freeCamVertHold = 0
 
 	if state.freeCamEnabled then
 		state.spectateEnabled = false
@@ -3086,66 +2766,6 @@ safeAddToggle(MoveSection, "InvisToggle", {
 	end,
 })
 
-safeAddToggle(AdmSection, "LowGravityToggle", {
-	Text = "Gravidade Baixa",
-	Default = false,
-	Callback = function(v)
-		state.lowGravityEnabled = if v then true else false
-		applyGravityState()
-	end,
-})
-
-safeAddToggle(AdmSection, "HitboxExpandToggle", {
-	Text = "Expandir Hitbox Alvos",
-	Default = false,
-	Callback = function(v)
-		state.hitboxExpandEnabled = if v then true else false
-		syncHitboxSizes()
-	end,
-})
-
-safeAddSlider(AdmSection, "HitboxSizeSlider", {
-	Text = "Tamanho Hitbox",
-	Min = 4,
-	Max = 16,
-	Default = 7,
-	Rounding = 0,
-	Step = 2,
-	Callback = function(v)
-		state.hitboxSize = v
-		if state.hitboxExpandEnabled then
-			syncHitboxSizes()
-		end
-	end,
-})
-
-safeAddSlider(AdmSection, "CamFovSlider", {
-	Text = "Campo de Visao (FOV)",
-	Min = 70,
-	Max = 110,
-	Default = 70,
-	Rounding = 0,
-	Step = 10,
-	Callback = function(v)
-		state.camFov = v
-		applyCameraFov()
-	end,
-})
-
-safeAddButton(AdmSection, {
-	Text = "Respawn Rapido",
-	Callback = function()
-		triggerFastRespawn()
-	end,
-})
-
-safeAddButton(AdmSection, {
-	Text = "Reconectar Servidor",
-	Callback = function()
-		triggerServerRejoin()
-	end,
-})
-
 safeAddToggle(EspToggleSection, "EspEnable", {
 	Text = "Ativar ESP Drawing",
 	Default = false,
@@ -3362,8 +2982,6 @@ stopBtn.MouseButton1Click:Connect(function()
 end)
 
 -- 12. Inicializacao, eventos e loops
-refreshFreeCamVisual()
-
 for _, plr in ipairs(Players:GetPlayers()) do
 	trackPlayerTrail(plr)
 end
@@ -3376,9 +2994,6 @@ table.insert(connections, Players.PlayerAdded:Connect(function(p)
 	trackPlayerTrail(p)
 	if state.spectateWindowOpen then
 		refreshPlayerRecommendations()
-	end
-	if state.hitboxExpandEnabled then
-		task.delay(0.5, syncHitboxSizes)
 	end
 end))
 
@@ -3405,7 +3020,6 @@ table.insert(connections, localPlayer.CharacterAdded:Connect(function(char)
 	state.savedFreeCamJumpPower = nil
 	resetFlyVerticalAnalog()
 	refreshFlyFloatVisual()
-	applyCameraFov()
 	task.spawn(bindLocalCharacterFly, char)
 	if state.invisibleEnabled then
 		task.wait(0.15)
@@ -3423,9 +3037,6 @@ table.insert(connections, RunService.Stepped:Connect(function()
 				part.CanCollide = false
 			end
 		end
-	end
-	if state.hitboxExpandEnabled then
-		syncHitboxSizes()
 	end
 end))
 
@@ -3445,10 +3056,6 @@ table.insert(connections, RunService.RenderStepped:Connect(function(dt)
 	if state.fpsMsWindowOpen and (now - lastStatsTick) >= 0.15 then
 		lastStatsTick = now
 		statsLabel.Text = string.format("FPS: %d | MS: %d", currentFps, math.round(smoothedMs))
-	end
-
-	if camera and camera.FieldOfView ~= state.camFov then
-		camera.FieldOfView = state.camFov
 	end
 
 	local char = localPlayer.Character
@@ -3474,7 +3081,7 @@ table.insert(connections, RunService.RenderStepped:Connect(function(dt)
 
 		local moveForward = 0
 		local moveRight = 0
-		local moveUp = state.freeCamVertHold
+		local moveUp = 0
 
 		if UserInputService:IsKeyDown(Enum.KeyCode.W) or UserInputService:IsKeyDown(Enum.KeyCode.Up) then
 			moveForward += 1
@@ -3489,15 +3096,13 @@ table.insert(connections, RunService.RenderStepped:Connect(function(dt)
 			moveRight -= 1
 		end
 		if UserInputService:IsKeyDown(Enum.KeyCode.Space) or UserInputService:IsKeyDown(Enum.KeyCode.E) then
-			moveUp = 1
-		elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.Q) then
-			moveUp = -1
+			moveUp += 1
+		end
+		if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.Q) then
+			moveUp -= 1
 		end
 
-		if state.freeCamJoystickEnabled and state.freeCamJoyVector.Magnitude > 0.02 then
-			moveRight = state.freeCamJoyVector.X
-			moveForward = state.freeCamJoyVector.Y
-		elseif moveForward == 0 and moveRight == 0 and hum and hum.MoveDirection.Magnitude > 0.01 then
+		if moveForward == 0 and moveRight == 0 and hum and hum.MoveDirection.Magnitude > 0.01 then
 			local flatFwd = Vector3.new(forward.X, 0, forward.Z)
 			local flatRight = Vector3.new(right.X, 0, right.Z)
 			if flatFwd.Magnitude > 0.001 then
@@ -3703,9 +3308,6 @@ end))
 local function cleanupAll()
 	state.freeCamEnabled = false
 	state.freeCamPos = nil
-	resetFreeCamJoystick()
-	activeFreeCamLookInput = nil
-	state.freeCamVertHold = 0
 	applyFreeCamCharacterPause(false)
 	disarmFly()
 	state.speedPowerEnabled = false
@@ -3715,17 +3317,10 @@ local function cleanupAll()
 	state.powerDialOpen = false
 	state.powerDialMode = "SPEED"
 	state.keepFlyingOnGround = false
-	state.lowGravityEnabled = false
-	state.hitboxExpandEnabled = false
-	state.camFov = 70
 	state.trailEnabled = false
 	state.espEnabled = false
 
-	workspace.Gravity = BASE_GRAVITY
-	restoreHitboxSizes()
-
 	camera.CameraType = Enum.CameraType.Custom
-	camera.FieldOfView = 70
 	local hum = localPlayer.Character and localPlayer.Character:FindFirstChildOfClass("Humanoid")
 	if hum then
 		camera.CameraSubject = hum
@@ -3760,9 +3355,6 @@ local function cleanupAll()
 	clearAllWorldTrails()
 	clearAllEsp()
 
-	if freeCamMasterGui then
-		freeCamMasterGui:Destroy()
-	end
 	if flyFloatGui then
 		flyFloatGui:Destroy()
 	end
