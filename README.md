@@ -16,7 +16,7 @@ Coleção de scripts universais em Lua para executores, feita por hobby, curiosi
 
 * **Corra ou Morra!** (`Corra ou Morra!.lua`) - Aimbotfocadona porcentagemde vida.
 
-* **Aimbot Lite v55** (`Aimbot Lite v55`) - Versão leve de aimbot
+* **Aimbot Lite v55** (`Aimbot Lite v55`) - Versão leve do aimbot
 
 * **Nmap blox** (`Nmap blox`) - exploração de brechas em jogos 
 
