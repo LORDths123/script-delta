@@ -195,7 +195,7 @@ if not Velvet then
 				AddTab = function(_, tabName)
 					local scroll = Instance.new("ScrollingFrame")
 					scroll.Size = UDim2.fromScale(1, 1)
-					scroll.CanvasSize = UDim2.fromOffset(0, 420)
+					scroll.CanvasSize = UDim2.fromOffset(0, 440)
 					scroll.ScrollBarThickness = 3
 					scroll.BackgroundTransparency = 1
 					scroll.Visible = (#tabs == 0)
@@ -347,6 +347,7 @@ local state = {
 
 	noclipEnabled = false,
 	invisibleEnabled = false,
+	rainbowGlowEnabled = false,
 
 	trailEnabled = false,
 	onlyLocalPlayer = false,
@@ -384,6 +385,9 @@ local state = {
 	freeCamYaw = 0,
 	freeCamPitch = 0,
 	freeCamPos = nil,
+	lastStreamRequestPos = nil,
+	lastStreamRequestAt = 0,
+	streamRequestInFlight = false,
 	savedFreeCamWalkSpeed = nil,
 	savedFreeCamJumpPower = nil,
 
@@ -395,7 +399,9 @@ local espEntries = {} -- [Player] = drawing + highlight entry
 local usedColorKeys = {} -- [string] = Player/string
 local connections = {}
 local charHookConns = {}
-local savedTransparency = {}
+local invisWatchConns = {}
+local savedInvisProps = {} -- [Instance] = { propName = oldValue }
+local selfRainbowHighlight = nil
 local thumbnailCache = {}
 local rootTrailFolder = nil
 local espAuraFolder = nil
@@ -421,6 +427,32 @@ local setFreeCamEnabled = nil
 local refreshFreeCamVisual = nil
 local freeCamMenuBtn = nil
 local freeCamSpecBtn = nil
+
+-- Renova o pedido de streaming ao redor da camera livre (em movimento e parado)
+local function requestFreeCamAreaStream(pos, now, forceRefresh)
+	if not pos or state.streamRequestInFlight then
+		return
+	end
+	local movedEnough = (not state.lastStreamRequestPos) or ((pos - state.lastStreamRequestPos).Magnitude >= 25)
+	local intervalElapsed = (now - state.lastStreamRequestAt) >= (if forceRefresh then 1.2 else 0.35)
+
+	if not movedEnough and not intervalElapsed then
+		return
+	end
+
+	state.lastStreamRequestAt = now
+	state.lastStreamRequestPos = pos
+	state.streamRequestInFlight = true
+
+	task.spawn(function()
+		pcall(function()
+			if typeof(localPlayer.RequestStreamAroundAsync) == "function" then
+				localPlayer:RequestStreamAroundAsync(pos)
+			end
+		end)
+		state.streamRequestInFlight = false
+	end)
+end
 
 local function getTargetAnchorPos(target)
 	if not target or target.Parent ~= Players then
@@ -2376,7 +2408,7 @@ local playerListLayout = Instance.new("UIListLayout")
 playerListLayout.Padding = UDim.new(0, 3)
 playerListLayout.Parent = playerListScroll
 
--- 10. Funcoes de Espec, Camera Livre e Invisibilidade
+-- 10. Funcoes de Espec, Camera Livre, Invisibilidade persistente e Brilho Multicolorido
 refreshFreeCamVisual = function()
 	if state.freeCamEnabled then
 		if freeCamSpecBtn then
@@ -2467,14 +2499,20 @@ setFreeCamEnabled = function(enabled)
 
 		local startPos = camera.CFrame.Position
 		state.freeCamPos = startPos
+		state.lastStreamRequestPos = nil
+		state.lastStreamRequestAt = 0
+		state.streamRequestInFlight = false
 		local lookVec = camera.CFrame.LookVector
 		state.freeCamYaw = math.atan2(-lookVec.X, -lookVec.Z)
 		state.freeCamPitch = math.asin(math.clamp(lookVec.Y, -0.99, 0.99))
 
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.CFrame = CFrame.new(startPos) * CFrame.fromOrientation(state.freeCamPitch, state.freeCamYaw, 0)
+		requestFreeCamAreaStream(startPos, os.clock(), true)
 	else
 		state.freeCamPos = nil
+		state.lastStreamRequestPos = nil
+		state.streamRequestInFlight = false
 		applyFreeCamCharacterPause(false)
 		restoreNormalCamera()
 	end
@@ -2643,29 +2681,164 @@ local function refreshPlayerRecommendations()
 	playerListScroll.CanvasSize = UDim2.fromOffset(0, h)
 end
 
-local function setInvisible(enabled)
-	state.invisibleEnabled = enabled
-	local char = localPlayer.Character
-	if not char then
+local function clearInvisWatchers()
+	for _, c in ipairs(invisWatchConns) do
+		c:Disconnect()
+	end
+	table.clear(invisWatchConns)
+end
+
+local function recordPropOnce(inst, propName, val)
+	if not savedInvisProps[inst] then
+		savedInvisProps[inst] = {}
+	end
+	if savedInvisProps[inst][propName] == nil then
+		savedInvisProps[inst][propName] = val
+	end
+end
+
+-- Esconde partes, acessorios, ferramentas/armas e efeitos visuais (faiscas, nevoa, luzes, beams, trails)
+local function hideSingleInvisTarget(desc)
+	if not desc or not desc.Parent then
 		return
 	end
 
-	if enabled then
-		table.clear(savedTransparency)
-		for _, desc in ipairs(char:GetDescendants()) do
-			if desc:IsA("BasePart") or desc:IsA("Decal") or desc:IsA("Texture") then
-				savedTransparency[desc] = desc.Transparency
-				desc.Transparency = 1
+	pcall(function()
+		if desc:IsA("BasePart") then
+			recordPropOnce(desc, "Transparency", desc.Transparency)
+			desc.Transparency = 1
+			if desc:IsA("MeshPart") then
+				recordPropOnce(desc, "TextureID", desc.TextureID)
+				desc.TextureID = ""
 			end
+		elseif desc:IsA("Decal") or desc:IsA("Texture") then
+			recordPropOnce(desc, "Transparency", desc.Transparency)
+			desc.Transparency = 1
+		elseif desc:IsA("SpecialMesh") then
+			recordPropOnce(desc, "TextureId", desc.TextureId)
+			desc.TextureId = ""
+		elseif desc:IsA("ParticleEmitter") or desc:IsA("Beam") or desc:IsA("Trail") or desc:IsA("Fire") or desc:IsA("Smoke") or desc:IsA("Sparkles") then
+			recordPropOnce(desc, "Enabled", desc.Enabled)
+			desc.Enabled = false
+		elseif desc:IsA("Light") then
+			recordPropOnce(desc, "Enabled", desc.Enabled)
+			desc.Enabled = false
+		elseif desc:IsA("BillboardGui") or desc:IsA("SurfaceGui") then
+			recordPropOnce(desc, "Enabled", desc.Enabled)
+			desc.Enabled = false
 		end
-	else
-		for inst, oldVal in pairs(savedTransparency) do
-			if inst and inst.Parent then
-				inst.Transparency = oldVal
-			end
-		end
-		table.clear(savedTransparency)
+	end)
+end
+
+local function applyInvisibilityToContainer(container)
+	if not container then
+		return
 	end
+	hideSingleInvisTarget(container)
+	for _, desc in ipairs(container:GetDescendants()) do
+		hideSingleInvisTarget(desc)
+	end
+end
+
+local function restoreAllInvisibilityProps()
+	for inst, props in pairs(savedInvisProps) do
+		if inst and inst.Parent then
+			for propName, oldVal in pairs(props) do
+				pcall(function()
+					inst[propName] = oldVal
+				end)
+			end
+		end
+	end
+	table.clear(savedInvisProps)
+end
+
+local function bindInvisibilityWatchers(char)
+	clearInvisWatchers()
+	if not state.invisibleEnabled then
+		return
+	end
+
+	if char then
+		applyInvisibilityToContainer(char)
+		table.insert(invisWatchConns, char.DescendantAdded:Connect(function(desc)
+			if state.invisibleEnabled then
+				hideSingleInvisTarget(desc)
+				task.defer(function()
+					if state.invisibleEnabled and desc and desc.Parent then
+						hideSingleInvisTarget(desc)
+					end
+				end)
+			end
+		end))
+	end
+
+	local backpack = localPlayer:FindFirstChildOfClass("Backpack")
+	if backpack then
+		applyInvisibilityToContainer(backpack)
+		table.insert(invisWatchConns, backpack.DescendantAdded:Connect(function(desc)
+			if state.invisibleEnabled then
+				hideSingleInvisTarget(desc)
+			end
+		end))
+	end
+end
+
+local function setInvisible(enabled)
+	state.invisibleEnabled = if enabled then true else false
+	if state.invisibleEnabled then
+		bindInvisibilityWatchers(localPlayer.Character)
+	else
+		clearInvisWatchers()
+		restoreAllInvisibilityProps()
+	end
+end
+
+-- Brilho multicolorido no personagem local
+local function destroySelfRainbowHighlight()
+	if selfRainbowHighlight then
+		pcall(function()
+			selfRainbowHighlight:Destroy()
+		end)
+		selfRainbowHighlight = nil
+	end
+end
+
+local function updateSelfRainbowGlow(now)
+	if not state.rainbowGlowEnabled then
+		destroySelfRainbowHighlight()
+		return
+	end
+
+	local char = localPlayer.Character
+	if not char or not char.Parent then
+		destroySelfRainbowHighlight()
+		return
+	end
+
+	pcall(function()
+		if not selfRainbowHighlight or not selfRainbowHighlight.Parent then
+			local hl = Instance.new("Highlight")
+			hl.Name = "THS_SelfRainbowGlow"
+			hl.DepthMode = Enum.HighlightDepthMode.Occluded
+			hl.FillTransparency = 0.48
+			hl.OutlineTransparency = 0.05
+			hl.Adornee = char
+			hl.Parent = ensureEspAuraFolder()
+			selfRainbowHighlight = hl
+		else
+			selfRainbowHighlight.Adornee = char
+			selfRainbowHighlight.Parent = ensureEspAuraFolder()
+		end
+
+		local hueMain = (now * 0.35) % 1
+		local hueOutline = (hueMain + 0.16) % 1
+		local pulse = (math.sin(now * 4.5) + 1) * 0.5
+
+		selfRainbowHighlight.FillColor = Color3.fromHSV(hueMain, 1, 1)
+		selfRainbowHighlight.OutlineColor = Color3.fromHSV(hueOutline, 0.9, 1)
+		selfRainbowHighlight.FillTransparency = 0.42 + (pulse * 0.22)
+	end)
 end
 
 -- 11. Controles na Velvet UI
@@ -2763,6 +2936,17 @@ safeAddToggle(MoveSection, "InvisToggle", {
 	Default = false,
 	Callback = function(v)
 		setInvisible(v)
+	end,
+})
+
+safeAddToggle(MoveSection, "RainbowGlowToggle", {
+	Text = "Brilho Colorido",
+	Default = false,
+	Callback = function(v)
+		state.rainbowGlowEnabled = if v then true else false
+		if not state.rainbowGlowEnabled then
+			destroySelfRainbowHighlight()
+		end
 	end,
 })
 
@@ -2988,6 +3172,9 @@ end
 
 if localPlayer.Character then
 	task.spawn(bindLocalCharacterFly, localPlayer.Character)
+	if state.invisibleEnabled then
+		bindInvisibilityWatchers(localPlayer.Character)
+	end
 end
 
 table.insert(connections, Players.PlayerAdded:Connect(function(p)
@@ -3022,8 +3209,12 @@ table.insert(connections, localPlayer.CharacterAdded:Connect(function(char)
 	refreshFlyFloatVisual()
 	task.spawn(bindLocalCharacterFly, char)
 	if state.invisibleEnabled then
-		task.wait(0.15)
-		setInvisible(true)
+		bindInvisibilityWatchers(char)
+		task.delay(0.25, function()
+			if state.invisibleEnabled and localPlayer.Character == char then
+				applyInvisibilityToContainer(char)
+			end
+		end)
 	end
 	if not state.spectateEnabled and not state.freeCamEnabled then
 		stopSpectate()
@@ -3057,6 +3248,8 @@ table.insert(connections, RunService.RenderStepped:Connect(function(dt)
 		lastStatsTick = now
 		statsLabel.Text = string.format("FPS: %d | MS: %d", currentFps, math.round(smoothedMs))
 	end
+
+	updateSelfRainbowGlow(now)
 
 	local char = localPlayer.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -3123,6 +3316,7 @@ table.insert(connections, RunService.RenderStepped:Connect(function(dt)
 
 		state.freeCamPos += disp * state.freeCamSpeed * stepDt
 		camera.CFrame = CFrame.new(state.freeCamPos) * rotCf
+		requestFreeCamAreaStream(state.freeCamPos, now, disp.Magnitude <= 0.01)
 	else
 		if state.speedPowerEnabled and hum and hum.WalkSpeed ~= state.speedPowerValue then
 			hum.WalkSpeed = state.speedPowerValue
@@ -3308,8 +3502,15 @@ end))
 local function cleanupAll()
 	state.freeCamEnabled = false
 	state.freeCamPos = nil
+	state.lastStreamRequestPos = nil
+	state.streamRequestInFlight = false
 	applyFreeCamCharacterPause(false)
 	disarmFly()
+	state.invisibleEnabled = false
+	clearInvisWatchers()
+	restoreAllInvisibilityProps()
+	state.rainbowGlowEnabled = false
+	destroySelfRainbowHighlight()
 	state.speedPowerEnabled = false
 	state.shiftLockEnabled = false
 	state.shiftLockFloatVisible = false
