@@ -1,19 +1,28 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local localPlayer = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local playerGui = localPlayer:WaitForChild("PlayerGui")
 
 local env = (typeof(getgenv) == "function" and getgenv()) or _G
-if env.__THS_SEMI_ADMIN_STOP then
+if type(env.__THS_SEMI_ADMIN_STOP) == "function" then
 	pcall(env.__THS_SEMI_ADMIN_STOP)
 end
 
 local UI = {}
 local Mod = {}
 local hasDrawing = (type(Drawing) == "table" and type(Drawing.new) == "function")
+
+local function safeClipboardSet(text)
+	if type(setclipboard) == "function" then
+		pcall(setclipboard, tostring(text))
+		return true
+	end
+	return false
+end
 
 local function safeDrawingNew(drawType, props)
 	if not hasDrawing then
@@ -69,7 +78,7 @@ if not Velvet then
 			gui.Parent = playerGui
 
 			local main = Instance.new("Frame")
-			main.Size = UDim2.fromOffset(310, 340)
+			main.Size = UDim2.fromOffset(310, 350)
 			main.Position = UDim2.fromOffset(20, 90)
 			main.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
 			main.BorderSizePixel = 0
@@ -130,11 +139,11 @@ if not Velvet then
 
 				return {
 					AddToggle = function(_, _, cfg)
-						local stateVal = cfg.Default == true
+						local stateVal = cfg and (cfg.Default == true) or false
 						local btn = Instance.new("TextButton")
 						btn.Size = UDim2.new(1, 0, 0, 26)
 						btn.BackgroundColor3 = stateVal and Color3.fromRGB(65, 95, 175) or Color3.fromRGB(38, 42, 54)
-						btn.Text = (cfg.Text or "Toggle") .. ": " .. (stateVal and "ON" or "OFF")
+						btn.Text = ((cfg and cfg.Text) or "Toggle") .. ": " .. (stateVal and "ON" or "OFF")
 						btn.TextColor3 = Color3.fromRGB(245, 247, 255)
 						btn.Font = Enum.Font.GothamBold
 						btn.TextSize = 11
@@ -143,21 +152,21 @@ if not Velvet then
 						btn.MouseButton1Click:Connect(function()
 							stateVal = not stateVal
 							btn.BackgroundColor3 = stateVal and Color3.fromRGB(65, 95, 175) or Color3.fromRGB(38, 42, 54)
-							btn.Text = (cfg.Text or "Toggle") .. ": " .. (stateVal and "ON" or "OFF")
-							if cfg.Callback then
+							btn.Text = ((cfg and cfg.Text) or "Toggle") .. ": " .. (stateVal and "ON" or "OFF")
+							if cfg and cfg.Callback then
 								cfg.Callback(stateVal)
 							end
 						end)
 					end,
 					AddSlider = function(_, _, cfg)
-						local cur = cfg.Default or cfg.Min or 20
-						local minV = cfg.Min or 10
-						local maxV = cfg.Max or 100
-						local stepV = cfg.Step or 8
+						local cur = (cfg and (cfg.Default or cfg.Min)) or 20
+						local minV = (cfg and cfg.Min) or 10
+						local maxV = (cfg and cfg.Max) or 100
+						local stepV = (cfg and cfg.Step) or 8
 						local btn = Instance.new("TextButton")
 						btn.Size = UDim2.new(1, 0, 0, 26)
 						btn.BackgroundColor3 = Color3.fromRGB(34, 38, 49)
-						btn.Text = (cfg.Text or "Valor") .. ": " .. tostring(cur) .. " (Toque p/ +" .. tostring(stepV) .. ")"
+						btn.Text = ((cfg and cfg.Text) or "Valor") .. ": " .. tostring(cur) .. " (Toque p/ +" .. tostring(stepV) .. ")"
 						btn.TextColor3 = Color3.fromRGB(220, 230, 255)
 						btn.Font = Enum.Font.Gotham
 						btn.TextSize = 11
@@ -168,8 +177,8 @@ if not Velvet then
 							if cur > maxV then
 								cur = minV
 							end
-							btn.Text = (cfg.Text or "Valor") .. ": " .. tostring(cur) .. " (Toque p/ +" .. tostring(stepV) .. ")"
-							if cfg.Callback then
+							btn.Text = ((cfg and cfg.Text) or "Valor") .. ": " .. tostring(cur) .. " (Toque p/ +" .. tostring(stepV) .. ")"
+							if cfg and cfg.Callback then
 								cfg.Callback(cur)
 							end
 						end)
@@ -178,14 +187,14 @@ if not Velvet then
 						local btn = Instance.new("TextButton")
 						btn.Size = UDim2.new(1, 0, 0, 26)
 						btn.BackgroundColor3 = Color3.fromRGB(52, 58, 76)
-						btn.Text = cfg.Text or "Botao"
+						btn.Text = (cfg and cfg.Text) or "Botao"
 						btn.TextColor3 = Color3.fromRGB(255, 255, 255)
 						btn.Font = Enum.Font.GothamBold
 						btn.TextSize = 11
 						btn.BorderSizePixel = 0
 						btn.Parent = sec
 						btn.MouseButton1Click:Connect(function()
-							if cfg.Callback then
+							if cfg and cfg.Callback then
 								cfg.Callback()
 							end
 						end)
@@ -197,7 +206,7 @@ if not Velvet then
 				AddTab = function(_, tabName)
 					local scroll = Instance.new("ScrollingFrame")
 					scroll.Size = UDim2.fromScale(1, 1)
-					scroll.CanvasSize = UDim2.fromOffset(0, 420)
+					scroll.CanvasSize = UDim2.fromOffset(0, 480)
 					scroll.ScrollBarThickness = 3
 					scroll.BackgroundTransparency = 1
 					scroll.Visible = (#tabs == 0)
@@ -273,6 +282,8 @@ local CFG = {
 	SELF_ESP_COLOR = Color3.fromRGB(255, 255, 255),
 	TOOL_ESP_COLOR = Color3.fromRGB(255, 195, 65),
 	EXPOSED_GREEN_COLOR = Color3.fromRGB(45, 255, 110),
+	BLACKLIST_RED_COLOR = Color3.fromRGB(255, 35, 55),
+	MINI_BAR_ESP_COLOR = Color3.fromRGB(255, 185, 45),
 	DEFAULT_BOX_COLOR = Color3.fromRGB(225, 210, 255),
 	DEFAULT_LINE_COLOR = Color3.fromRGB(165, 130, 255),
 	SKELETON_LINKS_R15 = {
@@ -345,6 +356,8 @@ local state = {
 	flyVerticalAxis = 0,
 
 	noclipEnabled = false,
+	noPlayerCollideEnabled = false,
+	stealthModEnabled = false,
 	invisibleEnabled = false,
 
 	trailEnabled = false,
@@ -359,6 +372,7 @@ local state = {
 	floorRayDist = 42.0,
 	yOffset = -2.05,
 
+	-- Flags do seu boneco (ou padrao quando espOthersUseMyEsp = true)
 	espEnabled = false,
 	espBox2D = true,
 	boxStyleIndex = 1,
@@ -371,6 +385,29 @@ local state = {
 	espSkeleton = true,
 	espBodyParts = true,
 	espShowHandTool = true,
+
+	-- Flags independentes para os outros jogadores quando espOthersUseMyEsp = false
+	othersEspBox2D = true,
+	othersEspLine = true,
+	othersEspName = true,
+	othersEspDistance = true,
+	othersEspAura = true,
+	othersEspSkeleton = true,
+	othersEspBodyParts = true,
+	othersEspShowHandTool = true,
+
+	-- Configuracao propria do ESP da mini barra (•••)
+	miniBarEspConfig = {
+		box2D = true,
+		line = true,
+		name = true,
+		distance = true,
+		aura = true,
+		skeleton = true,
+		bodyParts = true,
+		showHandTool = true,
+	},
+
 	espSelfInGeneral = true,
 	espOthersUseMyEsp = false,
 	espMaxDistance = math.huge,
@@ -380,6 +417,14 @@ local state = {
 	spectateTarget = nil,
 	spectateWindowOpen = false,
 	spectateEnforceUntil = 0,
+	spectateLongRangeMode = false,
+	spectateCamDist = 11,
+	spectateCamHeight = 3.2,
+	spectateYaw = 0,
+	spectatePitch = -0.18,
+	lastSpectatePos = nil,
+	sortByDistance = false,
+	menuTargetPlayer = nil,
 	searchFilter = "",
 
 	freeCamEnabled = false,
@@ -400,6 +445,10 @@ local state = {
 local runtime = {
 	playerStates = {},
 	espEntries = {},
+	hiddenEspPlayers = {},
+	miniBarEspUsers = {}, -- [UserId] = true
+	blacklistedUsers = {}, -- [UserId] = true
+	lastKnownPositions = {}, -- [UserId] = Vector3
 	usedColorKeys = {},
 	connections = {},
 	charHookConns = {},
@@ -412,6 +461,8 @@ local runtime = {
 	lastTrailTick = 0,
 	lastEspTick = 0,
 	lastStatsTick = 0,
+	lastSpectateStreamAt = 0,
+	lastAnchorScanAt = 0,
 	fpsFrames = 0,
 	fpsLastSample = os.clock(),
 	currentFps = 60,
@@ -429,13 +480,21 @@ local visRayParams = RaycastParams.new()
 visRayParams.FilterType = Enum.RaycastFilterType.Exclude
 visRayParams.IgnoreWater = true
 
--- Funcoes base
-function Mod.requestFreeCamAreaStream(pos, now, forceRefresh)
+local function getActiveCamera()
+	local cur = workspace.CurrentCamera
+	if cur then
+		camera = cur
+	end
+	return camera
+end
+
+-- Funcoes base e utilidades ADM de servidor publico
+function Mod.requestAreaStreamNear(pos, now, minInterval, minMove)
 	if not pos or state.streamRequestInFlight then
 		return
 	end
-	local movedEnough = (not state.lastStreamRequestPos) or ((pos - state.lastStreamRequestPos).Magnitude >= 25)
-	local intervalElapsed = (now - state.lastStreamRequestAt) >= (if forceRefresh then 1.2 else 0.35)
+	local movedEnough = (not state.lastStreamRequestPos) or ((pos - state.lastStreamRequestPos).Magnitude >= (minMove or 20))
+	local intervalElapsed = (now - state.lastStreamRequestAt) >= (minInterval or 0.14)
 	if not movedEnough and not intervalElapsed then
 		return
 	end
@@ -452,15 +511,23 @@ function Mod.requestFreeCamAreaStream(pos, now, forceRefresh)
 	end)
 end
 
-function Mod.getTargetAnchorPos(target)
+function Mod.requestFreeCamAreaStream(pos, now, forceRefresh)
+	Mod.requestAreaStreamNear(pos, now, if forceRefresh then 0.8 else 0.18, 20)
+end
+
+function Mod.extractCharacterPos(target)
 	if not target or target.Parent ~= Players then
 		return nil
 	end
 	local char = target.Character
-	if not char then
+	if not char or not char.Parent then
 		return nil
 	end
-	local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head")
+	local root = char:FindFirstChild("HumanoidRootPart")
+		or char:FindFirstChild("Head")
+		or char:FindFirstChild("UpperTorso")
+		or char:FindFirstChild("Torso")
+		or char:FindFirstChildWhichIsA("BasePart")
 	if root and root:IsA("BasePart") then
 		return root.Position
 	end
@@ -471,6 +538,200 @@ function Mod.getTargetAnchorPos(target)
 		return pivotCf.Position
 	end
 	return nil
+end
+
+function Mod.refreshKnownPlayerAnchors()
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr.Parent == Players then
+			local livePos = Mod.extractCharacterPos(plr)
+			if livePos then
+				runtime.lastKnownPositions[plr.UserId] = livePos
+				if plr == state.spectateTarget then
+					state.lastSpectatePos = livePos
+				end
+			end
+		end
+	end
+end
+
+function Mod.getTargetAnchorPos(target)
+	if not target or target.Parent ~= Players then
+		return state.lastSpectatePos
+	end
+	local livePos = Mod.extractCharacterPos(target)
+	if livePos then
+		runtime.lastKnownPositions[target.UserId] = livePos
+		if target == state.spectateTarget then
+			state.lastSpectatePos = livePos
+		end
+		return livePos
+	end
+	local savedPos = runtime.lastKnownPositions[target.UserId]
+	if savedPos then
+		if target == state.spectateTarget then
+			state.lastSpectatePos = savedPos
+		end
+		return savedPos
+	end
+	return if target == state.spectateTarget then state.lastSpectatePos else nil
+end
+
+function Mod.getPlayerDistanceStuds(target)
+	local cam = getActiveCamera()
+	local myPos = Mod.getTargetAnchorPos(localPlayer) or (cam and cam.CFrame.Position)
+	local targetPos = Mod.getTargetAnchorPos(target)
+	if myPos and targetPos then
+		return math.floor((targetPos - myPos).Magnitude)
+	end
+	return nil
+end
+
+function Mod.teleportToPlayer(target)
+	if not target or target == localPlayer or target.Parent ~= Players then
+		return false
+	end
+	local pos = Mod.getTargetAnchorPos(target)
+	if not pos then
+		return false
+	end
+	Mod.requestAreaStreamNear(pos, os.clock(), 0, 0)
+	task.wait(0.06)
+	local freshPos = Mod.getTargetAnchorPos(target) or pos
+	local myChar = localPlayer.Character
+	local myRoot = myChar and (myChar:FindFirstChild("HumanoidRootPart") or myChar:FindFirstChild("UpperTorso") or myChar:FindFirstChild("Torso"))
+	if myRoot and myRoot:IsA("BasePart") then
+		local dest = freshPos + Vector3.new(0, 3.5, 4.5)
+		pcall(function()
+			if myChar and myChar.PrimaryPart then
+				myChar:PivotTo(CFrame.lookAt(dest, freshPos + Vector3.new(0, 1.5, 0)))
+			else
+				myRoot.CFrame = CFrame.lookAt(dest, freshPos + Vector3.new(0, 1.5, 0))
+			end
+		end)
+		return true
+	end
+	return false
+end
+
+function Mod.tryPullPlayer(target)
+	if not target or typeof(target) ~= "Instance" or not target:IsA("Player") or target == localPlayer or target.Parent ~= Players then
+		return false, "Alvo invalido"
+	end
+	local myChar = localPlayer.Character
+	local myRoot = myChar and (myChar:FindFirstChild("HumanoidRootPart") or myChar:FindFirstChild("UpperTorso") or myChar:FindFirstChild("Torso"))
+	if not myRoot or not myRoot:IsA("BasePart") then
+		return false, "Seu personagem nao carregou"
+	end
+	local destCf = myRoot.CFrame * CFrame.new(0, 0, -4.5)
+
+	-- Tenta RemoteEvents de admin presentes em ReplicatedStorage com seguranca
+	local dispatchedEvent = false
+	local okSearch, descendants = pcall(function()
+		return ReplicatedStorage:GetDescendants()
+	end)
+	if okSearch and type(descendants) == "table" then
+		for _, obj in ipairs(descendants) do
+			if obj and obj.Parent and obj:IsA("RemoteEvent") then
+				local n = string.lower(tostring(obj.Name))
+				if string.find(n, "bring", 1, true) or string.find(n, "pull", 1, true) or string.find(n, "admin", 1, true) then
+					pcall(function()
+						obj:FireServer("Bring", target)
+					end)
+					pcall(function()
+						obj:FireServer(target, destCf)
+					end)
+					dispatchedEvent = true
+				end
+			end
+		end
+	end
+
+	-- Tenta mover o personagem alvo se existir e o cliente tiver posse/acesso
+	local tChar = target.Character
+	if tChar and tChar.Parent then
+		local tRoot = tChar:FindFirstChild("HumanoidRootPart") or tChar:FindFirstChild("UpperTorso") or tChar:FindFirstChild("Torso")
+		if tRoot and tRoot:IsA("BasePart") then
+			local okMove = pcall(function()
+				if tChar.PrimaryPart then
+					tChar:PivotTo(destCf)
+				else
+					tRoot.CFrame = destCf
+				end
+			end)
+			if okMove then
+				local afterPos = Mod.extractCharacterPos(target)
+				if afterPos and (afterPos - destCf.Position).Magnitude <= 14 then
+					return true, "Puxado com sucesso"
+				end
+			end
+		end
+	end
+
+	if dispatchedEvent then
+		return true, "Comando enviado (sujeito ao servidor)"
+	end
+	return false, "Servidor protege outro jogador (sem evento)"
+end
+
+function Mod.cleanupLocalVisualEffects()
+	local removedCount = 0
+	for _, obj in ipairs(workspace:GetDescendants()) do
+		if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Fire") or obj:IsA("Smoke") or obj:IsA("Sparkles") or obj:IsA("Explosion") then
+			local parentModel = obj:FindFirstAncestorOfClass("Model")
+			local isPlayerChar = false
+			if parentModel then
+				for _, plr in ipairs(Players:GetPlayers()) do
+					if plr.Character == parentModel then
+						isPlayerChar = true
+						break
+					end
+				end
+			end
+			if not isPlayerChar then
+				local ok = pcall(function()
+					if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Fire") or obj:IsA("Smoke") or obj:IsA("Sparkles") then
+						obj.Enabled = false
+					end
+					obj:Destroy()
+				end)
+				if ok then
+					removedCount += 1
+				end
+			end
+		end
+	end
+	return removedCount
+end
+
+function Mod.resetAllPlayerStatesSafely()
+	if state.freeCamEnabled then
+		Mod.setFreeCamEnabled(false)
+	end
+	Mod.stopSpectate()
+	Mod.disarmFly()
+	state.noclipEnabled = false
+	state.noPlayerCollideEnabled = false
+	state.stealthModEnabled = false
+	Mod.setInvisible(false)
+	state.speedPowerEnabled = false
+	state.shiftLockEnabled = false
+	Mod.refreshShiftLockFloatVisual()
+	Mod.refreshFlyFloatVisual()
+	Mod.restoreNormalCamera()
+
+	local char = localPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.AutoRotate = true
+		if state.baseWalkSpeed ~= nil then
+			hum.WalkSpeed = state.baseWalkSpeed
+		else
+			hum.WalkSpeed = 16
+		end
+		if state.baseJumpPower ~= nil then
+			hum.JumpPower = state.baseJumpPower
+		end
+	end
 end
 
 function Mod.applyFreeCamCharacterPause(active)
@@ -518,7 +779,7 @@ function Mod.setCharacterPhysicsLock(char, locked)
 		pcall(function()
 			hum:ChangeState(Enum.HumanoidStateType.Physics)
 		end)
-		if root then
+		if root and root:IsA("BasePart") then
 			root.AssemblyLinearVelocity = Vector3.zero
 			root.AssemblyAngularVelocity = Vector3.zero
 		end
@@ -558,7 +819,7 @@ function Mod.applyJumpPowerToHumanoid(hum, boostImpulse)
 	hum.JumpPower = state.jumpPowerValue
 	if boostImpulse then
 		local root = hum.Parent and hum.Parent:FindFirstChild("HumanoidRootPart")
-		if root then
+		if root and root:IsA("BasePart") then
 			Mod.setCharacterPhysicsLock(hum.Parent, false)
 			hum:ChangeState(Enum.HumanoidStateType.Jumping)
 			root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, state.jumpPowerValue, root.AssemblyLinearVelocity.Z)
@@ -815,12 +1076,16 @@ end)
 function Mod.resetFlyVerticalAnalog()
 	runtime.activeFlyVerticalInput = nil
 	state.flyVerticalAxis = 0
-	UI.verticalThumb.Position = UDim2.new(0.5, -21, 0.5, -21)
+	if UI.verticalThumb then
+		UI.verticalThumb.Position = UDim2.new(0.5, -21, 0.5, -21)
+	end
 end
 
 function Mod.resetPowerAnalogThumb()
 	runtime.activePowerInput = nil
-	UI.powerThumb.Position = UDim2.new(0.5, -21, 0.5, -21)
+	if UI.powerThumb then
+		UI.powerThumb.Position = UDim2.new(0.5, -21, 0.5, -21)
+	end
 end
 
 function Mod.refreshPowerRoundVisual()
@@ -988,7 +1253,7 @@ function Mod.beginFlyVerticalDrag(input)
 		state.glideActive = false
 	end
 	local root = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
-	if root and state.hoverLockActive and state.hoverTargetY == nil then
+	if root and root:IsA("BasePart") and state.hoverLockActive and state.hoverTargetY == nil then
 		state.hoverTargetY = root.Position.Y
 	end
 	runtime.activeFlyVerticalInput = input
@@ -1053,6 +1318,10 @@ table.insert(runtime.connections, UserInputService.InputChanged:Connect(function
 			local delta = input.Delta
 			state.freeCamYaw -= delta.X * state.freeCamSensitivity
 			state.freeCamPitch = math.clamp(state.freeCamPitch - delta.Y * state.freeCamSensitivity, math.rad(-85), math.rad(85))
+		elseif state.spectateEnabled and state.spectateLongRangeMode then
+			local delta = input.Delta
+			state.spectateYaw -= delta.X * 0.0042
+			state.spectatePitch = math.clamp(state.spectatePitch - delta.Y * 0.0042, math.rad(-80), math.rad(80))
 		end
 	end
 end))
@@ -1086,11 +1355,11 @@ function Mod.setFlyFlightState(active)
 		state.hoverTargetY = nil
 		Mod.resetFlyVerticalAnalog()
 		Mod.setCharacterPhysicsLock(char, false)
-		if root then
+		if root and root:IsA("BasePart") then
 			root.AssemblyLinearVelocity = Vector3.zero
 		end
 	else
-		if root and state.hoverLockActive then
+		if root and root:IsA("BasePart") and state.hoverLockActive then
 			state.hoverTargetY = root.Position.Y
 		end
 		if not state.glideActive then
@@ -1133,7 +1402,7 @@ function Mod.setHoverLockState(enabled)
 	if enabled then
 		state.flyActive = true
 		state.glideActive = false
-		state.hoverTargetY = if root then root.Position.Y else state.hoverTargetY
+		state.hoverTargetY = if (root and root:IsA("BasePart")) then root.Position.Y else state.hoverTargetY
 		Mod.setCharacterPhysicsLock(char, true)
 	else
 		state.hoverTargetY = nil
@@ -1152,7 +1421,7 @@ function Mod.disarmFly()
 	Mod.setCharacterPhysicsLock(char, false)
 	Mod.refreshFlyFloatVisual()
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if root then
+	if root and root:IsA("BasePart") then
 		root.AssemblyLinearVelocity = Vector3.zero
 	end
 end
@@ -1216,13 +1485,14 @@ function Mod.bindLocalCharacterFly(char)
 end
 
 function Mod.alignCharacterToCameraYaw(root, hum)
-	if not root or not root.Parent then
+	local cam = getActiveCamera()
+	if not root or not root.Parent or not cam then
 		return
 	end
 	if hum and not hum.AutoRotate then
 		hum.AutoRotate = true
 	end
-	local look = camera.CFrame.LookVector
+	local look = cam.CFrame.LookVector
 	local flatLook = Vector3.new(look.X, 0, look.Z)
 	if flatLook.Magnitude > 0.001 then
 		local pos = root.Position
@@ -1361,7 +1631,7 @@ function Mod.rayHitsSolidObstacle(origin, targetPos, targetChar)
 			return false
 		end
 		local hitInst = result.Instance
-		if hitInst:IsDescendantOf(targetChar) then
+		if targetChar and hitInst:IsDescendantOf(targetChar) then
 			return false
 		end
 		local isTransparentPart = hitInst:IsA("BasePart") and (hitInst.Transparency >= 0.9 or not hitInst.CanCollide)
@@ -1382,10 +1652,11 @@ function Mod.rayHitsSolidObstacle(origin, targetPos, targetChar)
 end
 
 function Mod.isTargetExposed(targetChar, targetRoot)
-	if not targetChar or not targetRoot then
+	local cam = getActiveCamera()
+	if not targetChar or not targetRoot or not cam then
 		return false
 	end
-	local camPos = camera.CFrame.Position
+	local camPos = cam.CFrame.Position
 	local head = targetChar:FindFirstChild("Head")
 	if head and head:IsA("BasePart") and not Mod.rayHitsSolidObstacle(camPos, head.Position, targetChar) then
 		return true
@@ -1641,6 +1912,7 @@ function Mod.bindTrailCharacter(tState, char)
 	tState.lastAirPoint = nil
 	tState.inJumpCycle = false
 	tState.isLeftFoot = true
+	runtime.lastKnownPositions[tState.player.UserId] = root.Position
 	runtime.rayFilterDirty = true
 
 	table.insert(tState.charConns, hum.Died:Connect(function()
@@ -1682,6 +1954,10 @@ function Mod.trackPlayerTrail(plr)
 		task.spawn(Mod.bindTrailCharacter, tState, char)
 	end))
 	table.insert(tState.playerConns, plr.CharacterRemoving:Connect(function()
+		local lastPos = Mod.extractCharacterPos(plr)
+		if lastPos then
+			runtime.lastKnownPositions[plr.UserId] = lastPos
+		end
 		tState.alive = false
 		tState.char = nil
 		tState.root = nil
@@ -1706,7 +1982,7 @@ function Mod.untrackPlayerTrail(plr)
 	Mod.releasePlayerColor(tState)
 end
 
--- 6. ESP Drawing: Esqueleto, Partes do Corpo, Item na Mao e Modo Cruzado (Meu Boneco / Outros)
+-- 6. ESP Drawing: Esqueleto, Partes do Corpo, Item na Mao, Lista Negra (Vermelho) e Mini Barra
 local function ensureLinePool(pool, neededCount, thickness, color)
 	while #pool < neededCount do
 		local ln = safeDrawingNew("Line", {
@@ -1780,6 +2056,26 @@ local function clearSquarePool(pool)
 		safeDrawingRemove(pool[i])
 		pool[i] = nil
 	end
+end
+
+function Mod.isBlacklisted(plr)
+	return plr and runtime.blacklistedUsers[plr.UserId] == true
+end
+
+function Mod.isMiniBarEspActive(plr)
+	return plr and runtime.miniBarEspUsers[plr.UserId] == true
+end
+
+function Mod.hasAnyEspActive()
+	if state.espEnabled then
+		return true
+	end
+	for uid, active in pairs(runtime.miniBarEspUsers) do
+		if active and Players:GetPlayerByUserId(uid) then
+			return true
+		end
+	end
+	return false
 end
 
 function Mod.getEquippedToolParts(char)
@@ -1934,7 +2230,8 @@ function Mod.updateCornerBox(corners, x, y, w, h, color)
 end
 
 local function projectPartToScreenBox(part)
-	if not part or not part:IsA("BasePart") then
+	local cam = getActiveCamera()
+	if not part or not part:IsA("BasePart") or not cam then
 		return nil
 	end
 	local half = part.Size * 0.5
@@ -1947,7 +2244,7 @@ local function projectPartToScreenBox(part)
 		for sy = -1, 1, 2 do
 			for sz = -1, 1, 2 do
 				local worldPt = cf:PointToWorldSpace(Vector3.new(half.X * sx, half.Y * sy, half.Z * sz))
-				local sp, onScreen = camera:WorldToViewportPoint(worldPt)
+				local sp, onScreen = cam:WorldToViewportPoint(worldPt)
 				if onScreen and sp.Z > 0.25 then
 					anyValid = true
 					if sp.X < minX then minX = sp.X end
@@ -1965,14 +2262,46 @@ local function projectPartToScreenBox(part)
 	return minX, minY, maxX - minX, maxY - minY
 end
 
-function Mod.renderSkeletonAndHand(entry, char, hum, color)
-	if not state.espSkeleton or not char then
+function Mod.getEspFlagsForTarget(plr, isSelf, isMiniOnly)
+	if isMiniOnly then
+		return state.miniBarEspConfig
+	end
+	if isSelf or state.espOthersUseMyEsp then
+		return {
+			box2D = state.espBox2D,
+			line = state.espLine,
+			name = state.espName,
+			distance = state.espDistance,
+			aura = state.espAura,
+			skeleton = state.espSkeleton,
+			bodyParts = state.espBodyParts,
+			showHandTool = state.espShowHandTool,
+		}
+	end
+	return {
+		box2D = state.othersEspBox2D,
+		line = state.othersEspLine,
+		name = state.othersEspName,
+		distance = state.othersEspDistance,
+		aura = state.othersEspAura,
+		skeleton = state.othersEspSkeleton,
+		bodyParts = state.othersEspBodyParts,
+		showHandTool = state.othersEspShowHandTool,
+	}
+end
+
+function Mod.renderSkeletonAndHand(entry, char, hum, color, flags)
+	local cam = getActiveCamera()
+	if not flags.skeleton or not char or not cam then
 		hideLinePool(entry.skeletonLines)
 		return
 	end
 	local isR6 = (hum and hum.RigType == Enum.HumanoidRigType.R6) or (char:FindFirstChild("Torso") ~= nil and char:FindFirstChild("UpperTorso") == nil)
 	local links = if isR6 then CFG.SKELETON_LINKS_R6 else CFG.SKELETON_LINKS_R15
-	local toolParts = if state.espShowHandTool then Mod.getEquippedToolParts(char) else {}
+	local toolParts = {}
+	if flags.showHandTool then
+		toolParts = Mod.getEquippedToolParts(char)
+	end
 	local handPart = Mod.getHandAnchorPart(char)
 
 	local maxNeeded = #links + #toolParts + 2
@@ -1983,8 +2312,8 @@ function Mod.renderSkeletonAndHand(entry, char, hum, color)
 		local pA = char:FindFirstChild(pair[1])
 		local pB = char:FindFirstChild(pair[2])
 		if pA and pA:IsA("BasePart") and pB and pB:IsA("BasePart") then
-			local spA, visA = camera:WorldToViewportPoint(pA.Position)
-			local spB, visB = camera:WorldToViewportPoint(pB.Position)
+			local spA, visA = cam:WorldToViewportPoint(pA.Position)
+			local spB, visB = cam:WorldToViewportPoint(pB.Position)
 			if visA and visB and spA.Z > 0.25 and spB.Z > 0.25 then
 				idx += 1
 				local ln = entry.skeletonLines[idx]
@@ -1998,12 +2327,11 @@ function Mod.renderSkeletonAndHand(entry, char, hum, color)
 		end
 	end
 
-	-- Desenha o item na mao ligado a mao/ferramenta (fora da malha do boneco)
-	if state.espShowHandTool and #toolParts > 0 then
+	if flags.showHandTool and #toolParts > 0 then
 		local firstToolPart = toolParts[1]
 		if handPart and handPart:IsA("BasePart") and firstToolPart then
-			local spH, visH = camera:WorldToViewportPoint(handPart.Position)
-			local spT, visT = camera:WorldToViewportPoint(firstToolPart.Position)
+			local spH, visH = cam:WorldToViewportPoint(handPart.Position)
+			local spT, visT = cam:WorldToViewportPoint(firstToolPart.Position)
 			if visH and visT and spH.Z > 0.25 and spT.Z > 0.25 then
 				idx += 1
 				local ln = entry.skeletonLines[idx]
@@ -2018,8 +2346,8 @@ function Mod.renderSkeletonAndHand(entry, char, hum, color)
 		for i = 1, #toolParts - 1 do
 			local aPart = toolParts[i]
 			local bPart = toolParts[i + 1]
-			local spA, visA = camera:WorldToViewportPoint(aPart.Position)
-			local spB, visB = camera:WorldToViewportPoint(bPart.Position)
+			local spA, visA = cam:WorldToViewportPoint(aPart.Position)
+			local spB, visB = cam:WorldToViewportPoint(bPart.Position)
 			if visA and visB and spA.Z > 0.25 and spB.Z > 0.25 then
 				idx += 1
 				local ln = entry.skeletonLines[idx]
@@ -2038,8 +2366,8 @@ function Mod.renderSkeletonAndHand(entry, char, hum, color)
 	end
 end
 
-function Mod.renderBodyPartsAndHand(entry, char, color)
-	if not state.espBodyParts or not char then
+function Mod.renderBodyPartsAndHand(entry, char, color, flags)
+	if not flags.bodyParts or not char then
 		hideSquarePool(entry.bodyPartBoxes)
 		hideSquarePool(entry.toolBoxes)
 		safeDrawingHide(entry.handText)
@@ -2069,8 +2397,11 @@ function Mod.renderBodyPartsAndHand(entry, char, color)
 		end
 	end
 
-	-- Contorno Drawing do item na mao
-	local toolParts, toolName = if state.espShowHandTool then Mod.getEquippedToolParts(char) else ({}, nil)
+	local toolParts, toolName = {}, nil
+	if flags.showHandTool then
+		toolParts, toolName = Mod.getEquippedToolParts(char)
+	end
+
 	local toolBoxes = {}
 	local topMostX, topMostY = math.huge, math.huge
 	for _, tPart in ipairs(toolParts) do
@@ -2110,13 +2441,31 @@ function Mod.renderBodyPartsAndHand(entry, char, color)
 end
 
 function Mod.shouldIncludePlayerInEsp(plr)
+	if not plr or plr.Parent ~= Players then
+		return false
+	end
+	if runtime.hiddenEspPlayers[plr] then
+		return false
+	end
+	if Mod.isMiniBarEspActive(plr) then
+		return true
+	end
+	if not state.espEnabled then
+		return false
+	end
 	if plr == localPlayer then
 		return state.espSelfInGeneral == true
 	end
 	return true
 end
 
-function Mod.resolvePlayerEspColor(plr, isSelf, exposed)
+function Mod.resolvePlayerEspColor(plr, isSelf, exposed, isMiniOnly)
+	if Mod.isBlacklisted(plr) then
+		return CFG.BLACKLIST_RED_COLOR
+	end
+	if isMiniOnly then
+		return CFG.MINI_BAR_ESP_COLOR
+	end
 	if isSelf then
 		return CFG.SELF_ESP_COLOR
 	end
@@ -2130,7 +2479,8 @@ function Mod.resolvePlayerEspColor(plr, isSelf, exposed)
 end
 
 function Mod.updateDrawingEsp()
-	if not state.espEnabled then
+	local cam = getActiveCamera()
+	if not Mod.hasAnyEspActive() or not cam then
 		for _, entry in pairs(runtime.espEntries) do
 			Mod.hideEspEntry(entry)
 		end
@@ -2142,8 +2492,8 @@ function Mod.updateDrawingEsp()
 		end
 	end
 	local myRoot = localPlayer.Character and (localPlayer.Character:FindFirstChild("HumanoidRootPart") or localPlayer.Character:FindFirstChild("Head"))
-	local refPos = if myRoot then myRoot.Position else camera.CFrame.Position
-	local vp = camera.ViewportSize
+	local refPos = if (myRoot and myRoot:IsA("BasePart")) then myRoot.Position else cam.CFrame.Position
+	local vp = cam.ViewportSize
 	local boxStyle = CFG.BOX_STYLES[state.boxStyleIndex] or "Cantos"
 	local originMode = CFG.LINE_ORIGINS[state.lineOriginIndex] or "Baixo"
 	local lineFrom = if originMode == "Cima" then Vector2.new(vp.X * 0.5, vp.Y * 0.08) elseif originMode == "Meio" then Vector2.new(vp.X * 0.5, vp.Y * 0.5) else Vector2.new(vp.X * 0.5, vp.Y * 0.92)
@@ -2151,18 +2501,22 @@ function Mod.updateDrawingEsp()
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if Mod.shouldIncludePlayerInEsp(plr) then
 			local isSelf = (plr == localPlayer)
+			local isMiniOnly = Mod.isMiniBarEspActive(plr) and (not state.espEnabled or (isSelf and not state.espSelfInGeneral))
+			local isBlacklisted = Mod.isBlacklisted(plr)
 			local entry = Mod.getOrCreateEspEntry(plr)
 			local char = plr.Character
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head"))
-			local distStuds = if root then (root.Position - refPos).Magnitude else math.huge
+			local distStuds = if (root and root:IsA("BasePart")) then (root.Position - refPos).Magnitude else math.huge
+			local withinMaxDist = isMiniOnly or isBlacklisted or isSelf or (distStuds <= state.espMaxDistance)
 
-			if char and hum and hum.Health > 0 and root and (isSelf or distStuds <= state.espMaxDistance) then
-				local exposed = (not isSelf) and state.espExposedGreen and Mod.isTargetExposed(char, root)
-				local activeColor = Mod.resolvePlayerEspColor(plr, isSelf, exposed)
+			if char and hum and hum.Health > 0 and root and root:IsA("BasePart") and withinMaxDist then
+				local flags = Mod.getEspFlagsForTarget(plr, isSelf, isMiniOnly)
+				local exposed = (not isSelf) and (not isBlacklisted) and state.espExposedGreen and Mod.isTargetExposed(char, root)
+				local activeColor = Mod.resolvePlayerEspColor(plr, isSelf, exposed, isMiniOnly)
 
 				if entry.aura then
-					if state.espAura and not isSelf then
+					if flags.aura and not isSelf then
 						entry.aura.Parent = Mod.ensureEspAuraFolder()
 						entry.aura.Adornee = char
 						entry.aura.FillColor = activeColor
@@ -2173,10 +2527,10 @@ function Mod.updateDrawingEsp()
 					end
 				end
 
-				Mod.renderSkeletonAndHand(entry, char, hum, activeColor)
-				Mod.renderBodyPartsAndHand(entry, char, activeColor)
+				Mod.renderSkeletonAndHand(entry, char, hum, activeColor, flags)
+				Mod.renderBodyPartsAndHand(entry, char, activeColor, flags)
 
-				local screenPos, onScreen = camera:WorldToViewportPoint(root.Position)
+				local screenPos, onScreen = cam:WorldToViewportPoint(root.Position)
 				if onScreen and screenPos.Z > 2 then
 					local depthScale = math.clamp(1250 / math.max(screenPos.Z, 4), 16, 105)
 					local boxW = depthScale * 0.72
@@ -2184,7 +2538,7 @@ function Mod.updateDrawingEsp()
 					local topLeftX = screenPos.X - boxW * 0.5
 					local topLeftY = screenPos.Y - boxH * 0.5
 
-					if state.espBox2D then
+					if flags.box2D then
 						if boxStyle == "Cantos" then
 							safeDrawingHide(entry.fullBox)
 							Mod.updateCornerBox(entry.corners, topLeftX, topLeftY, boxW, boxH, activeColor)
@@ -2206,18 +2560,22 @@ function Mod.updateDrawingEsp()
 						end
 					end
 
-					if state.espLine and entry.tracer and not isSelf then
+					if flags.line and entry.tracer and not isSelf then
 						entry.tracer.From = lineFrom
 						entry.tracer.To = Vector2.new(screenPos.X, topLeftY + boxH * 0.5)
-						entry.tracer.Color = if state.espOthersUseMyEsp then CFG.SELF_ESP_COLOR elseif exposed then CFG.EXPOSED_GREEN_COLOR else CFG.DEFAULT_LINE_COLOR
+						entry.tracer.Color = if isBlacklisted then CFG.BLACKLIST_RED_COLOR elseif isMiniOnly then CFG.MINI_BAR_ESP_COLOR elseif state.espOthersUseMyEsp then CFG.SELF_ESP_COLOR elseif exposed then CFG.EXPOSED_GREEN_COLOR else CFG.DEFAULT_LINE_COLOR
 						entry.tracer.Visible = true
 					else
 						safeDrawingHide(entry.tracer)
 					end
 
 					if entry.nameText then
-						if state.espName then
-							entry.nameText.Text = if isSelf then (plr.DisplayName .. " [EU]") else plr.DisplayName
+						if flags.name or isBlacklisted then
+							local baseLabel = if isSelf then (plr.DisplayName .. " [EU]") else plr.DisplayName
+							if isBlacklisted then
+								baseLabel = "[LISTA NEGRA] " .. baseLabel
+							end
+							entry.nameText.Text = baseLabel
 							entry.nameText.Position = Vector2.new(screenPos.X, topLeftY - 18)
 							entry.nameText.Color = activeColor
 							entry.nameText.Visible = true
@@ -2227,7 +2585,7 @@ function Mod.updateDrawingEsp()
 					end
 
 					if entry.distText then
-						if state.espDistance then
+						if flags.distance then
 							entry.distText.Text = tostring(math.floor(distStuds)) .. "m"
 							entry.distText.Position = Vector2.new(screenPos.X, topLeftY + boxH + 4)
 							entry.distText.Color = activeColor
@@ -2252,7 +2610,7 @@ function Mod.updateDrawingEsp()
 	end
 end
 
--- 7. FPS/MS e Janela Espec
+-- 7. FPS/MS e Janela Espec (estilo cartao com avatar, @username, distancia, mini barra ESP e lista negra)
 do
 	UI.statsGui = Instance.new("ScreenGui")
 	UI.statsGui.Name = "SemiAdminFPSMS"
@@ -2288,173 +2646,375 @@ do
 	UI.specGui = Instance.new("ScreenGui")
 	UI.specGui.Name = "SemiAdminSpecSeparate"
 	UI.specGui.ResetOnSpawn = false
-	UI.specGui.DisplayOrder = 20
+	UI.specGui.DisplayOrder = 22
 	UI.specGui.Enabled = false
 	UI.specGui.Parent = playerGui
 
 	local specFrame = Instance.new("Frame")
-	specFrame.Size = UDim2.fromOffset(280, 298)
-	specFrame.Position = UDim2.new(0.5, -140, 0.16, 0)
+	specFrame.Size = UDim2.fromOffset(330, 386)
+	specFrame.Position = UDim2.new(0.5, -165, 0.12, 0)
 	specFrame.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
 	specFrame.BorderSizePixel = 0
 	specFrame.Active = true
 	specFrame.Draggable = true
 	specFrame.Parent = UI.specGui
 	Instance.new("UICorner", specFrame).CornerRadius = UDim.new(0, 8)
+	local specStroke = Instance.new("UIStroke")
+	specStroke.Color = Color3.fromRGB(55, 62, 82)
+	specStroke.Thickness = 1.2
+	specStroke.Parent = specFrame
 
 	local specTitle = Instance.new("TextLabel")
-	specTitle.Size = UDim2.new(1, -38, 0, 26)
+	specTitle.Size = UDim2.new(1, -42, 0, 24)
 	specTitle.Position = UDim2.fromOffset(10, 4)
 	specTitle.BackgroundTransparency = 1
-	specTitle.Text = "Espec"
+	specTitle.Text = "Players • Espec (Sem Limite)"
 	specTitle.TextColor3 = Color3.fromRGB(245, 247, 255)
 	specTitle.TextXAlignment = Enum.TextXAlignment.Left
 	specTitle.Font = Enum.Font.GothamBold
-	specTitle.TextSize = 14
+	specTitle.TextSize = 13
 	specTitle.Parent = specFrame
 
 	UI.closeSpecBtn = Instance.new("TextButton")
-	UI.closeSpecBtn.Size = UDim2.fromOffset(24, 24)
-	UI.closeSpecBtn.Position = UDim2.new(1, -30, 0, 5)
+	UI.closeSpecBtn.Size = UDim2.fromOffset(24, 22)
+	UI.closeSpecBtn.Position = UDim2.new(1, -32, 0, 5)
 	UI.closeSpecBtn.BackgroundColor3 = Color3.fromRGB(165, 45, 55)
 	UI.closeSpecBtn.Text = "X"
 	UI.closeSpecBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	UI.closeSpecBtn.Font = Enum.Font.GothamBold
-	UI.closeSpecBtn.TextSize = 12
+	UI.closeSpecBtn.TextSize = 11
 	UI.closeSpecBtn.BorderSizePixel = 0
 	UI.closeSpecBtn.Parent = specFrame
+	Instance.new("UICorner", UI.closeSpecBtn).CornerRadius = UDim.new(0, 5)
 
+	-- Barra de busca + limpar + ordenacao
 	UI.searchBox = Instance.new("TextBox")
-	UI.searchBox.Size = UDim2.new(1, -86, 0, 26)
-	UI.searchBox.Position = UDim2.fromOffset(10, 34)
-	UI.searchBox.BackgroundColor3 = Color3.fromRGB(30, 34, 44)
+	UI.searchBox.Size = UDim2.new(1, -138, 0, 26)
+	UI.searchBox.Position = UDim2.fromOffset(10, 32)
+	UI.searchBox.BackgroundColor3 = Color3.fromRGB(28, 32, 42)
 	UI.searchBox.TextColor3 = Color3.fromRGB(245, 247, 255)
-	UI.searchBox.PlaceholderText = "Digite parte do nome ou conta..."
+	UI.searchBox.PlaceholderText = "Buscar nome, @user ou ID..."
 	UI.searchBox.PlaceholderColor3 = Color3.fromRGB(135, 145, 168)
 	UI.searchBox.Text = ""
 	UI.searchBox.ClearTextOnFocus = false
 	UI.searchBox.Font = Enum.Font.Gotham
-	UI.searchBox.TextSize = 12
+	UI.searchBox.TextSize = 11
 	UI.searchBox.BorderSizePixel = 0
 	UI.searchBox.Parent = specFrame
+	Instance.new("UICorner", UI.searchBox).CornerRadius = UDim.new(0, 6)
 
-	UI.searchBtn = Instance.new("TextButton")
-	UI.searchBtn.Size = UDim2.fromOffset(62, 26)
-	UI.searchBtn.Position = UDim2.new(1, -72, 0, 34)
-	UI.searchBtn.BackgroundColor3 = Color3.fromRGB(65, 95, 175)
-	UI.searchBtn.Text = "Especar"
-	UI.searchBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	UI.searchBtn.Font = Enum.Font.GothamBold
-	UI.searchBtn.TextSize = 12
-	UI.searchBtn.BorderSizePixel = 0
-	UI.searchBtn.Parent = specFrame
+	UI.clearSearchBtn = Instance.new("TextButton")
+	UI.clearSearchBtn.Size = UDim2.fromOffset(24, 26)
+	UI.clearSearchBtn.Position = UDim2.new(1, -124, 0, 32)
+	UI.clearSearchBtn.BackgroundColor3 = Color3.fromRGB(40, 45, 58)
+	UI.clearSearchBtn.Text = "⌫"
+	UI.clearSearchBtn.TextColor3 = Color3.fromRGB(220, 230, 250)
+	UI.clearSearchBtn.Font = Enum.Font.GothamBold
+	UI.clearSearchBtn.TextSize = 11
+	UI.clearSearchBtn.BorderSizePixel = 0
+	UI.clearSearchBtn.Parent = specFrame
+	Instance.new("UICorner", UI.clearSearchBtn).CornerRadius = UDim.new(0, 6)
+
+	UI.sortDistBtn = Instance.new("TextButton")
+	UI.sortDistBtn.Size = UDim2.fromOffset(92, 26)
+	UI.sortDistBtn.Position = UDim2.new(1, -96, 0, 32)
+	UI.sortDistBtn.BackgroundColor3 = Color3.fromRGB(45, 55, 78)
+	UI.sortDistBtn.Text = "Ordem: A-Z"
+	UI.sortDistBtn.TextColor3 = Color3.fromRGB(225, 235, 255)
+	UI.sortDistBtn.Font = Enum.Font.GothamBold
+	UI.sortDistBtn.TextSize = 10
+	UI.sortDistBtn.BorderSizePixel = 0
+	UI.sortDistBtn.Parent = specFrame
+	Instance.new("UICorner", UI.sortDistBtn).CornerRadius = UDim.new(0, 6)
+
+	-- Cabecalho compacto do alvo selecionado
+	local summaryCard = Instance.new("Frame")
+	summaryCard.Size = UDim2.new(1, -20, 0, 74)
+	summaryCard.Position = UDim2.fromOffset(10, 64)
+	summaryCard.BackgroundColor3 = Color3.fromRGB(24, 27, 36)
+	summaryCard.BorderSizePixel = 0
+	summaryCard.Parent = specFrame
+	Instance.new("UICorner", summaryCard).CornerRadius = UDim.new(0, 7)
 
 	UI.avatarImg = Instance.new("ImageLabel")
-	UI.avatarImg.Size = UDim2.fromOffset(72, 72)
-	UI.avatarImg.Position = UDim2.fromOffset(10, 68)
-	UI.avatarImg.BackgroundColor3 = Color3.fromRGB(30, 34, 44)
+	UI.avatarImg.Size = UDim2.fromOffset(58, 58)
+	UI.avatarImg.Position = UDim2.fromOffset(8, 8)
+	UI.avatarImg.BackgroundColor3 = Color3.fromRGB(34, 38, 50)
 	UI.avatarImg.BorderSizePixel = 0
 	UI.avatarImg.Image = ""
-	UI.avatarImg.Parent = specFrame
-	Instance.new("UICorner", UI.avatarImg).CornerRadius = UDim.new(0, 8)
+	UI.avatarImg.Parent = summaryCard
+	Instance.new("UICorner", UI.avatarImg).CornerRadius = UDim.new(1, 0)
 
 	UI.infoNameLabel = Instance.new("TextLabel")
-	UI.infoNameLabel.Size = UDim2.new(1, -94, 0, 22)
-	UI.infoNameLabel.Position = UDim2.fromOffset(88, 68)
+	UI.infoNameLabel.Size = UDim2.new(1, -76, 0, 18)
+	UI.infoNameLabel.Position = UDim2.fromOffset(74, 7)
 	UI.infoNameLabel.BackgroundTransparency = 1
-	UI.infoNameLabel.Text = "Jogador: Nenhum"
+	UI.infoNameLabel.Text = "Alvo: Nenhum"
 	UI.infoNameLabel.TextColor3 = Color3.fromRGB(245, 247, 255)
 	UI.infoNameLabel.TextXAlignment = Enum.TextXAlignment.Left
 	UI.infoNameLabel.Font = Enum.Font.GothamBold
-	UI.infoNameLabel.TextSize = 13
+	UI.infoNameLabel.TextSize = 12
 	UI.infoNameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	UI.infoNameLabel.Parent = specFrame
+	UI.infoNameLabel.Parent = summaryCard
 
 	UI.infoHpLabel = Instance.new("TextLabel")
-	UI.infoHpLabel.Size = UDim2.new(1, -94, 0, 22)
-	UI.infoHpLabel.Position = UDim2.fromOffset(88, 92)
+	UI.infoHpLabel.Size = UDim2.new(1, -76, 0, 16)
+	UI.infoHpLabel.Position = UDim2.fromOffset(74, 27)
 	UI.infoHpLabel.BackgroundTransparency = 1
-	UI.infoHpLabel.Text = "Vida: -"
+	UI.infoHpLabel.Text = "Vida: - | Dist: -"
 	UI.infoHpLabel.TextColor3 = Color3.fromRGB(120, 230, 150)
 	UI.infoHpLabel.TextXAlignment = Enum.TextXAlignment.Left
 	UI.infoHpLabel.Font = Enum.Font.GothamBold
-	UI.infoHpLabel.TextSize = 13
-	UI.infoHpLabel.Parent = specFrame
+	UI.infoHpLabel.TextSize = 11
+	UI.infoHpLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	UI.infoHpLabel.Parent = summaryCard
 
-	UI.infoDistLabel = Instance.new("TextLabel")
-	UI.infoDistLabel.Size = UDim2.new(1, -94, 0, 24)
-	UI.infoDistLabel.Position = UDim2.fromOffset(88, 116)
-	UI.infoDistLabel.BackgroundTransparency = 1
-	UI.infoDistLabel.Text = "Distancia: -"
-	UI.infoDistLabel.TextColor3 = Color3.fromRGB(150, 200, 255)
-	UI.infoDistLabel.TextXAlignment = Enum.TextXAlignment.Left
-	UI.infoDistLabel.Font = Enum.Font.GothamBold
-	UI.infoDistLabel.TextSize = 13
-	UI.infoDistLabel.Parent = specFrame
+	UI.infoMetaLabel = Instance.new("TextLabel")
+	UI.infoMetaLabel.Size = UDim2.new(1, -76, 0, 16)
+	UI.infoMetaLabel.Position = UDim2.fromOffset(74, 46)
+	UI.infoMetaLabel.BackgroundTransparency = 1
+	UI.infoMetaLabel.Text = "ID: - | Conta: - | Status: -"
+	UI.infoMetaLabel.TextColor3 = Color3.fromRGB(175, 190, 220)
+	UI.infoMetaLabel.TextXAlignment = Enum.TextXAlignment.Left
+	UI.infoMetaLabel.Font = Enum.Font.Gotham
+	UI.infoMetaLabel.TextSize = 10
+	UI.infoMetaLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	UI.infoMetaLabel.Parent = summaryCard
 
+	-- Barra de navegacao e acoes do alvo
 	UI.prevBtn = Instance.new("TextButton")
-	UI.prevBtn.Size = UDim2.fromOffset(84, 28)
-	UI.prevBtn.Position = UDim2.fromOffset(10, 148)
+	UI.prevBtn.Size = UDim2.fromOffset(66, 26)
+	UI.prevBtn.Position = UDim2.fromOffset(10, 144)
 	UI.prevBtn.BackgroundColor3 = Color3.fromRGB(38, 43, 56)
-	UI.prevBtn.Text = "< Anterior"
+	UI.prevBtn.Text = "< Ant"
 	UI.prevBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	UI.prevBtn.Font = Enum.Font.GothamBold
 	UI.prevBtn.TextSize = 11
 	UI.prevBtn.BorderSizePixel = 0
 	UI.prevBtn.Parent = specFrame
+	Instance.new("UICorner", UI.prevBtn).CornerRadius = UDim.new(0, 6)
 
 	UI.nextBtn = Instance.new("TextButton")
-	UI.nextBtn.Size = UDim2.fromOffset(84, 28)
-	UI.nextBtn.Position = UDim2.fromOffset(99, 148)
+	UI.nextBtn.Size = UDim2.fromOffset(66, 26)
+	UI.nextBtn.Position = UDim2.fromOffset(80, 144)
 	UI.nextBtn.BackgroundColor3 = Color3.fromRGB(38, 43, 56)
-	UI.nextBtn.Text = "Proximo >"
+	UI.nextBtn.Text = "Prox >"
 	UI.nextBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	UI.nextBtn.Font = Enum.Font.GothamBold
 	UI.nextBtn.TextSize = 11
 	UI.nextBtn.BorderSizePixel = 0
 	UI.nextBtn.Parent = specFrame
+	Instance.new("UICorner", UI.nextBtn).CornerRadius = UDim.new(0, 6)
+
+	UI.tpToTargetBtn = Instance.new("TextButton")
+	UI.tpToTargetBtn.Size = UDim2.fromOffset(92, 26)
+	UI.tpToTargetBtn.Position = UDim2.fromOffset(150, 144)
+	UI.tpToTargetBtn.BackgroundColor3 = Color3.fromRGB(45, 130, 95)
+	UI.tpToTargetBtn.Text = "IR ATE"
+	UI.tpToTargetBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	UI.tpToTargetBtn.Font = Enum.Font.GothamBlack
+	UI.tpToTargetBtn.TextSize = 10
+	UI.tpToTargetBtn.BorderSizePixel = 0
+	UI.tpToTargetBtn.Parent = specFrame
+	Instance.new("UICorner", UI.tpToTargetBtn).CornerRadius = UDim.new(0, 6)
 
 	UI.stopBtn = Instance.new("TextButton")
-	UI.stopBtn.Size = UDim2.fromOffset(82, 28)
-	UI.stopBtn.Position = UDim2.fromOffset(188, 148)
-	UI.stopBtn.BackgroundColor3 = Color3.fromRGB(130, 45, 55)
+	UI.stopBtn.Size = UDim2.fromOffset(74, 26)
+	UI.stopBtn.Position = UDim2.fromOffset(246, 144)
+	UI.stopBtn.BackgroundColor3 = Color3.fromRGB(145, 48, 58)
 	UI.stopBtn.Text = "Parar"
 	UI.stopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	UI.stopBtn.Font = Enum.Font.GothamBold
 	UI.stopBtn.TextSize = 11
 	UI.stopBtn.BorderSizePixel = 0
 	UI.stopBtn.Parent = specFrame
+	Instance.new("UICorner", UI.stopBtn).CornerRadius = UDim.new(0, 6)
 
 	UI.freeCamSpecBtn = Instance.new("TextButton")
-	UI.freeCamSpecBtn.Size = UDim2.new(1, -20, 0, 28)
-	UI.freeCamSpecBtn.Position = UDim2.fromOffset(10, 182)
+	UI.freeCamSpecBtn.Size = UDim2.new(1, -20, 0, 24)
+	UI.freeCamSpecBtn.Position = UDim2.fromOffset(10, 175)
 	UI.freeCamSpecBtn.BackgroundColor3 = Color3.fromRGB(45, 95, 165)
 	UI.freeCamSpecBtn.Text = "CAMERA LIVRE: OFF"
 	UI.freeCamSpecBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	UI.freeCamSpecBtn.Font = Enum.Font.GothamBlack
-	UI.freeCamSpecBtn.TextSize = 11
+	UI.freeCamSpecBtn.TextSize = 10
 	UI.freeCamSpecBtn.BorderSizePixel = 0
 	UI.freeCamSpecBtn.Parent = specFrame
 	Instance.new("UICorner", UI.freeCamSpecBtn).CornerRadius = UDim.new(0, 6)
 
+	-- Lista de cartoes de jogadores
 	UI.playerListScroll = Instance.new("ScrollingFrame")
-	UI.playerListScroll.Size = UDim2.new(1, -20, 0, 72)
-	UI.playerListScroll.Position = UDim2.fromOffset(10, 216)
-	UI.playerListScroll.BackgroundColor3 = Color3.fromRGB(26, 29, 38)
+	UI.playerListScroll.Size = UDim2.new(1, -20, 0, 172)
+	UI.playerListScroll.Position = UDim2.fromOffset(10, 204)
+	UI.playerListScroll.BackgroundColor3 = Color3.fromRGB(22, 25, 34)
 	UI.playerListScroll.BorderSizePixel = 0
 	UI.playerListScroll.ScrollBarThickness = 3
 	UI.playerListScroll.CanvasSize = UDim2.fromOffset(0, 0)
 	UI.playerListScroll.Parent = specFrame
+	Instance.new("UICorner", UI.playerListScroll).CornerRadius = UDim.new(0, 7)
 
 	local listLay = Instance.new("UIListLayout")
-	listLay.Padding = UDim.new(0, 3)
+	listLay.Padding = UDim.new(0, 4)
 	listLay.Parent = UI.playerListScroll
+
+	local listPad = Instance.new("UIPadding")
+	listPad.PaddingTop = UDim.new(0, 4)
+	listPad.PaddingBottom = UDim.new(0, 4)
+	listPad.PaddingLeft = UDim.new(0, 4)
+	listPad.PaddingRight = UDim.new(0, 4)
+	listPad.Parent = UI.playerListScroll
+
+	-- Menu contextual (...) com ESP Mini Barra + Config Propria + Lista Negra + Puxar
+	UI.rowMenuFrame = Instance.new("Frame")
+	UI.rowMenuFrame.Size = UDim2.fromOffset(182, 206)
+	UI.rowMenuFrame.Position = UDim2.fromOffset(132, 182)
+	UI.rowMenuFrame.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
+	UI.rowMenuFrame.BorderSizePixel = 0
+	UI.rowMenuFrame.ZIndex = 15
+	UI.rowMenuFrame.Visible = false
+	UI.rowMenuFrame.Parent = specFrame
+	Instance.new("UICorner", UI.rowMenuFrame).CornerRadius = UDim.new(0, 7)
+	local mStroke = Instance.new("UIStroke")
+	mStroke.Color = Color3.fromRGB(95, 125, 215)
+	mStroke.Thickness = 1.3
+	mStroke.Parent = UI.rowMenuFrame
+
+	local mLay = Instance.new("UIListLayout")
+	mLay.Padding = UDim.new(0, 3)
+	mLay.Parent = UI.rowMenuFrame
+
+	local mPad = Instance.new("UIPadding")
+	mPad.PaddingTop = UDim.new(0, 5)
+	mPad.PaddingBottom = UDim.new(0, 5)
+	mPad.PaddingLeft = UDim.new(0, 5)
+	mPad.PaddingRight = UDim.new(0, 5)
+	mPad.Parent = UI.rowMenuFrame
+
+	local function makeMenuItem(txt, color)
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(1, 0, 0, 23)
+		b.BackgroundColor3 = color or Color3.fromRGB(38, 44, 60)
+		b.Text = txt
+		b.TextColor3 = Color3.fromRGB(245, 248, 255)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 10
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		b.BorderSizePixel = 0
+		b.ZIndex = 16
+		b.Parent = UI.rowMenuFrame
+		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 5)
+		local p = Instance.new("UIPadding")
+		p.PaddingLeft = UDim.new(0, 6)
+		p.Parent = b
+		return b
+	end
+
+	UI.menuMiniEspBtn = makeMenuItem("✦ ESP Mini Barra: OFF", Color3.fromRGB(82, 68, 28))
+	UI.menuMiniCfgBtn = makeMenuItem("⚙ Config ESP Mini Barra", Color3.fromRGB(45, 58, 86))
+	UI.menuBlacklistBtn = makeMenuItem("⛔ Lista Negra (ESP Vermelho)", Color3.fromRGB(115, 32, 42))
+	UI.menuCopyUserBtn = makeMenuItem("@ Copiar @username")
+	UI.menuCopyIdBtn = makeMenuItem("# Copiar User ID")
+	UI.menuToggleEspBtn = makeMenuItem("👁 Ocultar / Mostrar ESP")
+	UI.menuPullBtn = makeMenuItem("⇄ Puxar (Seguro)", Color3.fromRGB(68, 56, 110))
+
+	-- Painel proprio de configuracao do ESP da Mini Barra
+	UI.miniEspCfgFrame = Instance.new("Frame")
+	UI.miniEspCfgFrame.Size = UDim2.fromOffset(186, 226)
+	UI.miniEspCfgFrame.Position = UDim2.fromOffset(128, 174)
+	UI.miniEspCfgFrame.BackgroundColor3 = Color3.fromRGB(24, 28, 39)
+	UI.miniEspCfgFrame.BorderSizePixel = 0
+	UI.miniEspCfgFrame.ZIndex = 20
+	UI.miniEspCfgFrame.Visible = false
+	UI.miniEspCfgFrame.Parent = specFrame
+	Instance.new("UICorner", UI.miniEspCfgFrame).CornerRadius = UDim.new(0, 7)
+	local cfgStroke = Instance.new("UIStroke")
+	cfgStroke.Color = Color3.fromRGB(255, 185, 45)
+	cfgStroke.Thickness = 1.3
+	cfgStroke.Parent = UI.miniEspCfgFrame
+
+	local cfgTitle = Instance.new("TextLabel")
+	cfgTitle.Size = UDim2.new(1, -28, 0, 20)
+	cfgTitle.Position = UDim2.fromOffset(6, 4)
+	cfgTitle.BackgroundTransparency = 1
+	cfgTitle.Text = "Config ESP Mini Barra"
+	cfgTitle.TextColor3 = Color3.fromRGB(255, 210, 110)
+	cfgTitle.TextXAlignment = Enum.TextXAlignment.Left
+	cfgTitle.Font = Enum.Font.GothamBold
+	cfgTitle.TextSize = 10
+	cfgTitle.ZIndex = 21
+	cfgTitle.Parent = UI.miniEspCfgFrame
+
+	UI.closeMiniCfgBtn = Instance.new("TextButton")
+	UI.closeMiniCfgBtn.Size = UDim2.fromOffset(20, 20)
+	UI.closeMiniCfgBtn.Position = UDim2.new(1, -24, 0, 4)
+	UI.closeMiniCfgBtn.BackgroundColor3 = Color3.fromRGB(155, 45, 55)
+	UI.closeMiniCfgBtn.Text = "X"
+	UI.closeMiniCfgBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	UI.closeMiniCfgBtn.Font = Enum.Font.GothamBold
+	UI.closeMiniCfgBtn.TextSize = 10
+	UI.closeMiniCfgBtn.BorderSizePixel = 0
+	UI.closeMiniCfgBtn.ZIndex = 21
+	UI.closeMiniCfgBtn.Parent = UI.miniEspCfgFrame
+	Instance.new("UICorner", UI.closeMiniCfgBtn).CornerRadius = UDim.new(0, 4)
+
+	local cfgList = Instance.new("ScrollingFrame")
+	cfgList.Size = UDim2.new(1, -10, 1, -30)
+	cfgList.Position = UDim2.fromOffset(5, 26)
+	cfgList.BackgroundTransparency = 1
+	cfgList.ScrollBarThickness = 2
+	cfgList.CanvasSize = UDim2.fromOffset(0, 216)
+	cfgList.ZIndex = 21
+	cfgList.Parent = UI.miniEspCfgFrame
+
+	local cLay = Instance.new("UIListLayout")
+	cLay.Padding = UDim.new(0, 3)
+	cLay.Parent = cfgList
+
+	local miniOptDefs = {
+		{ key = "box2D", label = "Caixa 2D" },
+		{ key = "line", label = "Linha" },
+		{ key = "skeleton", label = "Esqueleto" },
+		{ key = "bodyParts", label = "Partes Corpo" },
+		{ key = "showHandTool", label = "Item na Mao" },
+		{ key = "aura", label = "Aura" },
+		{ key = "name", label = "Nome" },
+		{ key = "distance", label = "Distancia" },
+	}
+
+	for _, opt in ipairs(miniOptDefs) do
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(1, 0, 0, 24)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 10
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		b.BorderSizePixel = 0
+		b.ZIndex = 22
+		b.Parent = cfgList
+		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 5)
+		local p = Instance.new("UIPadding")
+		p.PaddingLeft = UDim.new(0, 6)
+		p.Parent = b
+
+		local function refreshOptBtn()
+			local on = state.miniBarEspConfig[opt.key] == true
+			b.Text = opt.label .. ": " .. (if on then "ON" else "OFF")
+			b.BackgroundColor3 = if on then Color3.fromRGB(52, 86, 62) else Color3.fromRGB(40, 44, 56)
+			b.TextColor3 = if on then Color3.fromRGB(185, 255, 205) else Color3.fromRGB(190, 198, 215)
+		end
+		refreshOptBtn()
+
+		b.MouseButton1Click:Connect(function()
+			state.miniBarEspConfig[opt.key] = not (state.miniBarEspConfig[opt.key] == true)
+			refreshOptBtn()
+			Mod.updateDrawingEsp()
+		end)
+	end
 end
 
--- 8. Espec, Camera Livre e Invisibilidade persistente no respawn
+-- 8. Espec (instantaneo em longa distancia), Cartoes, Camera Livre e Invisibilidade
 function Mod.refreshFreeCamVisual()
 	if state.freeCamEnabled then
-		UI.freeCamSpecBtn.Text = "CAMERA LIVRE: ON (SOLTA)"
+		UI.freeCamSpecBtn.Text = "CAMERA LIVRE: ON"
 		UI.freeCamSpecBtn.BackgroundColor3 = Color3.fromRGB(30, 175, 125)
 	else
 		UI.freeCamSpecBtn.Text = "CAMERA LIVRE: OFF"
@@ -2463,20 +3023,25 @@ function Mod.refreshFreeCamVisual()
 end
 
 function Mod.restoreNormalCamera()
-	camera.CameraType = Enum.CameraType.Custom
+	local cam = getActiveCamera()
+	if not cam then
+		return
+	end
+	state.spectateLongRangeMode = false
+	cam.CameraType = Enum.CameraType.Custom
 	if state.spectateEnabled and state.spectateTarget and state.spectateTarget.Parent == Players then
 		local tChar = state.spectateTarget.Character
 		local tHum = tChar and tChar:FindFirstChildOfClass("Humanoid")
 		local tRoot = tChar and (tChar:FindFirstChild("HumanoidRootPart") or tChar:FindFirstChild("Head"))
 		if tHum then
-			camera.CameraSubject = tHum
+			cam.CameraSubject = tHum
 		elseif tRoot then
-			camera.CameraSubject = tRoot
+			cam.CameraSubject = tRoot
 		end
 	else
 		local hum = localPlayer.Character and localPlayer.Character:FindFirstChildOfClass("Humanoid")
 		if hum then
-			camera.CameraSubject = hum
+			cam.CameraSubject = hum
 		end
 	end
 end
@@ -2484,29 +3049,68 @@ end
 function Mod.updateSpectateStats()
 	local target = state.spectateTarget
 	if not target or target.Parent ~= Players then
-		UI.infoNameLabel.Text = "Jogador: Nenhum"
-		UI.infoHpLabel.Text = "Vida: -"
-		UI.infoDistLabel.Text = "Distancia: -"
+		UI.infoNameLabel.Text = "Alvo: Nenhum (" .. tostring(#Players:GetPlayers()) .. " no servidor)"
+		UI.infoHpLabel.Text = "Vida: - | Dist: -"
+		UI.infoMetaLabel.Text = "ID: - | Conta: - | Status: -"
 		UI.avatarImg.Image = ""
 		return
 	end
-	UI.infoNameLabel.Text = string.format("%s (@%s)", target.DisplayName, target.Name)
+	local blTag = if Mod.isBlacklisted(target) then " [LISTA NEGRA]" else ""
+	UI.infoNameLabel.Text = string.format("%s (@%s)%s", target.DisplayName, target.Name, blTag)
 	local hum = target.Character and target.Character:FindFirstChildOfClass("Humanoid")
+	local distVal = Mod.getPlayerDistanceStuds(target)
+	local distStr = if distVal then (tostring(distVal) .. " st" .. (if state.spectateLongRangeMode then " [Direto]" else "")) else "Buscando..."
 	if hum then
-		UI.infoHpLabel.Text = string.format("Vida: %d / %d", math.max(0, math.floor(hum.Health)), math.floor(hum.MaxHealth))
+		UI.infoHpLabel.Text = string.format("Vida: %d/%d | %s", math.max(0, math.floor(hum.Health)), math.floor(hum.MaxHealth), distStr)
 	else
-		UI.infoHpLabel.Text = "Vida: Sem char"
+		UI.infoHpLabel.Text = "Vida: Sem hum | " .. distStr
 	end
-	local myPos = Mod.getTargetAnchorPos(localPlayer) or camera.CFrame.Position
+	local statusStr = if not target.Character then "NoChar" elseif hum and hum.Health > 0 then "Vivo" else "Morto"
+	UI.infoMetaLabel.Text = string.format("ID: %d | Conta: %dd | %s", target.UserId, math.max(0, tonumber(target.AccountAge) or 0), statusStr)
+end
+
+function Mod.syncSpectateCamera(target, now)
+	local cam = getActiveCamera()
+	if not cam or not target or target.Parent ~= Players then
+		return
+	end
+	local char = target.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head") or char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso"))
 	local targetPos = Mod.getTargetAnchorPos(target)
-	if myPos and targetPos then
-		UI.infoDistLabel.Text = string.format("Distancia: %d studs (Livre)", math.floor((targetPos - myPos).Magnitude))
-	else
-		UI.infoDistLabel.Text = "Distancia: Sem char"
+	local myPos = Mod.getTargetAnchorPos(localPlayer) or cam.CFrame.Position
+	local distFromMe = if (myPos and targetPos) then (targetPos - myPos).Magnitude else math.huge
+
+	if targetPos and distFromMe >= 80 and (now - runtime.lastSpectateStreamAt) >= 0.14 then
+		runtime.lastSpectateStreamAt = now
+		Mod.requestAreaStreamNear(targetPos, now, 0.14, 18)
+	end
+
+	local hasActiveSubject = (char ~= nil and char.Parent ~= nil and (hum ~= nil or root ~= nil) and distFromMe < 650)
+	if hasActiveSubject then
+		state.spectateLongRangeMode = false
+		if cam.CameraType ~= Enum.CameraType.Custom then
+			cam.CameraType = Enum.CameraType.Custom
+		end
+		local desiredSubject = hum or root
+		if desiredSubject and cam.CameraSubject ~= desiredSubject then
+			cam.CameraSubject = desiredSubject
+		end
+	elseif targetPos then
+		-- Renderiza e acompanha imediatamente em qualquer distancia (ex: 1000+ studs)
+		state.spectateLongRangeMode = true
+		if cam.CameraType ~= Enum.CameraType.Scriptable then
+			cam.CameraType = Enum.CameraType.Scriptable
+		end
+		local focusPos = targetPos + Vector3.new(0, state.spectateCamHeight, 0)
+		local rotCf = CFrame.fromOrientation(state.spectatePitch, state.spectateYaw, 0)
+		local backVec = rotCf.LookVector * (-state.spectateCamDist)
+		cam.CFrame = CFrame.lookAt(focusPos + backVec, focusPos)
 	end
 end
 
 function Mod.setFreeCamEnabled(enabled)
+	local cam = getActiveCamera()
 	local nextState = if enabled then true else false
 	if state.freeCamEnabled == nextState then
 		Mod.refreshFreeCamVisual()
@@ -2516,19 +3120,22 @@ function Mod.setFreeCamEnabled(enabled)
 	if state.freeCamEnabled then
 		state.spectateEnabled = false
 		state.spectateTarget = nil
+		state.spectateLongRangeMode = false
 		state.spectateEnforceUntil = 0
 		Mod.updateSpectateStats()
 		Mod.applyFreeCamCharacterPause(true)
-		local startPos = camera.CFrame.Position
+		local startPos = if cam then cam.CFrame.Position else Vector3.zero
 		state.freeCamPos = startPos
 		state.lastStreamRequestPos = nil
 		state.lastStreamRequestAt = 0
 		state.streamRequestInFlight = false
-		local lookVec = camera.CFrame.LookVector
+		local lookVec = if cam then cam.CFrame.LookVector else Vector3.new(0, 0, -1)
 		state.freeCamYaw = math.atan2(-lookVec.X, -lookVec.Z)
 		state.freeCamPitch = math.asin(math.clamp(lookVec.Y, -0.99, 0.99))
-		camera.CameraType = Enum.CameraType.Scriptable
-		camera.CFrame = CFrame.new(startPos) * CFrame.fromOrientation(state.freeCamPitch, state.freeCamYaw, 0)
+		if cam then
+			cam.CameraType = Enum.CameraType.Scriptable
+			cam.CFrame = CFrame.new(startPos) * CFrame.fromOrientation(state.freeCamPitch, state.freeCamYaw, 0)
+		end
 		Mod.requestFreeCamAreaStream(startPos, os.clock(), true)
 	else
 		state.freeCamPos = nil
@@ -2544,15 +3151,41 @@ UI.freeCamSpecBtn.MouseButton1Click:Connect(function()
 	Mod.setFreeCamEnabled(not state.freeCamEnabled)
 end)
 
+UI.tpToTargetBtn.MouseButton1Click:Connect(function()
+	if state.spectateTarget and state.spectateTarget.Parent == Players then
+		Mod.teleportToPlayer(state.spectateTarget)
+		Mod.updateSpectateStats()
+		Mod.refreshPlayerRecommendations()
+	end
+end)
+
 function Mod.getFilteredPlayers()
 	local qLower = string.lower(state.searchFilter:match("^%s*(.-)%s*$") or "")
 	local matched = {}
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p ~= localPlayer then
-			if qLower == "" or string.find(string.lower(p.Name), qLower, 1, true) or string.find(string.lower(p.DisplayName), qLower, 1, true) then
+			if qLower == ""
+				or string.find(string.lower(p.Name), qLower, 1, true)
+				or string.find(string.lower(p.DisplayName), qLower, 1, true)
+				or string.find(tostring(p.UserId), qLower, 1, true)
+			then
 				table.insert(matched, p)
 			end
 		end
+	end
+	if state.sortByDistance then
+		table.sort(matched, function(a, b)
+			local da = Mod.getPlayerDistanceStuds(a) or math.huge
+			local db = Mod.getPlayerDistanceStuds(b) or math.huge
+			if da == db then
+				return string.lower(a.Name) < string.lower(b.Name)
+			end
+			return da < db
+		end)
+	else
+		table.sort(matched, function(a, b)
+			return string.lower(a.DisplayName) < string.lower(b.DisplayName)
+		end)
 	end
 	return matched
 end
@@ -2560,6 +3193,7 @@ end
 function Mod.stopSpectate()
 	state.spectateEnabled = false
 	state.spectateTarget = nil
+	state.spectateLongRangeMode = false
 	state.spectateEnforceUntil = 0
 	if not state.freeCamEnabled then
 		Mod.restoreNormalCamera()
@@ -2575,18 +3209,15 @@ function Mod.selectTargetInstant(target)
 	if state.freeCamEnabled then
 		Mod.setFreeCamEnabled(false)
 	end
+	Mod.refreshKnownPlayerAnchors()
 	state.spectateTarget = target
 	state.spectateEnabled = true
 	state.spectateEnforceUntil = os.clock() + 1.5
-	local char = target.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head"))
-	camera.CameraType = Enum.CameraType.Custom
-	if hum then
-		camera.CameraSubject = hum
-	elseif root then
-		camera.CameraSubject = root
+	local targetPos = Mod.getTargetAnchorPos(target)
+	if targetPos then
+		Mod.requestAreaStreamNear(targetPos, os.clock(), 0, 0)
 	end
+	Mod.syncSpectateCamera(target, os.clock())
 	Mod.updateSpectateStats()
 	local cached = runtime.thumbnailCache[target.UserId]
 	if cached then
@@ -2635,32 +3266,162 @@ function Mod.cycleTarget(delta)
 	Mod.selectTargetInstant(pool[nextIdx])
 end
 
+function Mod.openPlayerContextMenu(plr, yPos)
+	state.menuTargetPlayer = plr
+	UI.miniEspCfgFrame.Visible = false
+	if not plr or plr.Parent ~= Players then
+		UI.rowMenuFrame.Visible = false
+		return
+	end
+	local miniOn = Mod.isMiniBarEspActive(plr)
+	UI.menuMiniEspBtn.Text = if miniOn then "✦ ESP Mini Barra: ON" else "✦ ESP Mini Barra: OFF"
+	UI.menuMiniEspBtn.BackgroundColor3 = if miniOn then Color3.fromRGB(165, 115, 20) else Color3.fromRGB(82, 68, 28)
+
+	local blOn = Mod.isBlacklisted(plr)
+	UI.menuBlacklistBtn.Text = if blOn then "⛔ Remover Lista Negra" else "⛔ Lista Negra (ESP Vermelho)"
+	UI.menuBlacklistBtn.BackgroundColor3 = if blOn then Color3.fromRGB(185, 35, 50) else Color3.fromRGB(115, 32, 42)
+
+	local isHidden = runtime.hiddenEspPlayers[plr] == true
+	UI.menuToggleEspBtn.Text = if isHidden then "👁 Mostrar no ESP" else "👁 Ocultar no ESP"
+
+	local clampedY = math.clamp(yPos, 150, 190)
+	UI.rowMenuFrame.Position = UDim2.fromOffset(132, clampedY)
+	UI.rowMenuFrame.Visible = true
+end
+
 function Mod.refreshPlayerRecommendations()
 	for _, child in ipairs(UI.playerListScroll:GetChildren()) do
-		if child:IsA("TextButton") then
+		if child:IsA("Frame") then
 			child:Destroy()
 		end
 	end
 	local list = Mod.getFilteredPlayers()
 	local h = 0
 	for _, p in ipairs(list) do
-		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.new(1, -6, 0, 21)
-		btn.BackgroundColor3 = (p == state.spectateTarget) and Color3.fromRGB(70, 100, 180) or Color3.fromRGB(38, 42, 54)
-		btn.Text = string.format("%s (@%s)", p.DisplayName, p.Name)
-		btn.TextColor3 = Color3.fromRGB(240, 244, 255)
-		btn.Font = Enum.Font.Gotham
-		btn.TextSize = 11
-		btn.TextTruncate = Enum.TextTruncate.AtEnd
-		btn.BorderSizePixel = 0
-		btn.Parent = UI.playerListScroll
-		btn.MouseButton1Click:Connect(function()
+		local isSelected = (p == state.spectateTarget)
+		local isHiddenEsp = (runtime.hiddenEspPlayers[p] == true)
+		local isBlacklisted = Mod.isBlacklisted(p)
+		local isMiniEsp = Mod.isMiniBarEspActive(p)
+		local distVal = Mod.getPlayerDistanceStuds(p)
+		local distText = if distVal then (tostring(distVal) .. " st") else "—"
+
+		local card = Instance.new("Frame")
+		card.Size = UDim2.new(1, 0, 0, 38)
+		card.BackgroundColor3 = if isBlacklisted then Color3.fromRGB(68, 24, 32) elseif isSelected then Color3.fromRGB(45, 62, 108) else Color3.fromRGB(30, 34, 46)
+		card.BorderSizePixel = 0
+		card.Parent = UI.playerListScroll
+		Instance.new("UICorner", card).CornerRadius = UDim.new(0, 6)
+
+		local av = Instance.new("ImageLabel")
+		av.Size = UDim2.fromOffset(28, 28)
+		av.Position = UDim2.fromOffset(5, 5)
+		av.BackgroundColor3 = Color3.fromRGB(42, 47, 62)
+		av.BorderSizePixel = 0
+		av.Image = runtime.thumbnailCache[p.UserId] or ""
+		av.Parent = card
+		Instance.new("UICorner", av).CornerRadius = UDim.new(1, 0)
+
+		if not runtime.thumbnailCache[p.UserId] then
+			task.spawn(function()
+				local ok, img = pcall(function()
+					return Players:GetUserThumbnailAsync(p.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+				end)
+				if ok and type(img) == "string" then
+					runtime.thumbnailCache[p.UserId] = img
+					if av and av.Parent then
+						av.Image = img
+					end
+				end
+			end)
+		end
+
+		local badgeSuffix = ""
+		if isBlacklisted then
+			badgeSuffix = badgeSuffix .. " [NEGRA]"
+		end
+		if isMiniEsp then
+			badgeSuffix = badgeSuffix .. " [ESP]"
+		end
+		if isHiddenEsp then
+			badgeSuffix = badgeSuffix .. " [OFF]"
+		end
+
+		local dispLbl = Instance.new("TextLabel")
+		dispLbl.Size = UDim2.new(1, -138, 0, 15)
+		dispLbl.Position = UDim2.fromOffset(38, 4)
+		dispLbl.BackgroundTransparency = 1
+		dispLbl.Text = p.DisplayName .. badgeSuffix
+		dispLbl.TextColor3 = if isBlacklisted then Color3.fromRGB(255, 110, 125) elseif isHiddenEsp then Color3.fromRGB(165, 172, 192) else Color3.fromRGB(246, 248, 255)
+		dispLbl.TextXAlignment = Enum.TextXAlignment.Left
+		dispLbl.Font = Enum.Font.GothamBold
+		dispLbl.TextSize = 11
+		dispLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		dispLbl.Parent = card
+
+		local userLbl = Instance.new("TextLabel")
+		userLbl.Size = UDim2.new(1, -138, 0, 13)
+		userLbl.Position = UDim2.fromOffset(38, 20)
+		userLbl.BackgroundTransparency = 1
+		userLbl.Text = "@" .. p.Name
+		userLbl.TextColor3 = Color3.fromRGB(145, 160, 190)
+		userLbl.TextXAlignment = Enum.TextXAlignment.Left
+		userLbl.Font = Enum.Font.Gotham
+		userLbl.TextSize = 10
+		userLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		userLbl.Parent = card
+
+		local distLbl = Instance.new("TextLabel")
+		distLbl.Size = UDim2.fromOffset(42, 30)
+		distLbl.Position = UDim2.new(1, -98, 0, 4)
+		distLbl.BackgroundTransparency = 1
+		distLbl.Text = distText
+		distLbl.TextColor3 = Color3.fromRGB(130, 215, 255)
+		distLbl.TextXAlignment = Enum.TextXAlignment.Right
+		distLbl.Font = Enum.Font.GothamBold
+		distLbl.TextSize = 10
+		distLbl.Parent = card
+
+		local specBtn = Instance.new("TextButton")
+		specBtn.Size = UDim2.fromOffset(24, 24)
+		specBtn.Position = UDim2.new(1, -52, 0, 7)
+		specBtn.BackgroundColor3 = if isSelected then Color3.fromRGB(35, 175, 125) else Color3.fromRGB(62, 92, 175)
+		specBtn.Text = if isSelected then "◉" else "◎"
+		specBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		specBtn.Font = Enum.Font.GothamBold
+		specBtn.TextSize = 12
+		specBtn.BorderSizePixel = 0
+		specBtn.Parent = card
+		Instance.new("UICorner", specBtn).CornerRadius = UDim.new(0, 5)
+		specBtn.MouseButton1Click:Connect(function()
+			UI.rowMenuFrame.Visible = false
+			UI.miniEspCfgFrame.Visible = false
 			Mod.selectTargetInstant(p)
 			Mod.refreshPlayerRecommendations()
 		end)
-		h += 24
+
+		local moreBtn = Instance.new("TextButton")
+		moreBtn.Size = UDim2.fromOffset(22, 24)
+		moreBtn.Position = UDim2.new(1, -25, 0, 7)
+		moreBtn.BackgroundColor3 = Color3.fromRGB(42, 47, 62)
+		moreBtn.Text = "•••"
+		moreBtn.TextColor3 = Color3.fromRGB(225, 232, 248)
+		moreBtn.Font = Enum.Font.GothamBold
+		moreBtn.TextSize = 9
+		moreBtn.BorderSizePixel = 0
+		moreBtn.Parent = card
+		Instance.new("UICorner", moreBtn).CornerRadius = UDim.new(0, 5)
+		moreBtn.MouseButton1Click:Connect(function()
+			if state.menuTargetPlayer == p and (UI.rowMenuFrame.Visible or UI.miniEspCfgFrame.Visible) then
+				UI.rowMenuFrame.Visible = false
+				UI.miniEspCfgFrame.Visible = false
+			else
+				Mod.openPlayerContextMenu(p, card.AbsolutePosition.Y - UI.playerListScroll.Parent.AbsolutePosition.Y)
+			end
+		end)
+
+		h += 42
 	end
-	UI.playerListScroll.CanvasSize = UDim2.fromOffset(0, h)
+	UI.playerListScroll.CanvasSize = UDim2.fromOffset(0, h + 8)
 end
 
 local function recordPropOnce(inst, propName, val)
@@ -2762,10 +3523,11 @@ do
 		Theme = "Midnight",
 	})
 
-	local MoveSection = Window:AddTab("Geral", "shield"):AddSection("Movimentacao & Estado")
+	local MoveSection = Window:AddTab("Geral", "shield"):AddSection("Movimentacao & Servidor Publico")
 	local EspTab = Window:AddTab("ESP", "eye")
-	local EspToggleSection = EspTab:AddSection("ESP Esqueleto, Partes & Mao")
-	local EspScopeSection = EspTab:AddSection("Meu Boneco & Outros (ESP)")
+	local EspToggleSection = EspTab:AddSection("Meu Boneco (ESP)")
+	local EspOthersSection = EspTab:AddSection("Outros Jogadores (ESP)")
+	local EspScopeSection = EspTab:AddSection("Escopo & Sincronizacao")
 	local EspStyleSection = EspTab:AddSection("Estilo Caixa, Linha & Alcance")
 	local TrailSection = Window:AddTab("Trilha", "sparkles"):AddSection("Trilha 3D (Mundo)")
 	local SpecControlSection = Window:AddTab("Espec", "user"):AddSection("Espectador, Camera Livre & FPS/MS")
@@ -2821,19 +3583,53 @@ do
 	safeAddSlider(MoveSection, "FlySpeed", { Text = "Velocidade do Voo", Min = 12, Max = 90, Default = 32, Rounding = 0, Step = 8, Callback = function(v) state.flySpeed = v end })
 	safeAddSlider(MoveSection, "GlideFallSpeed", { Text = "Velocidade Planagem", Min = 1, Max = 10, Default = 2, Rounding = 0, Step = 1, Callback = function(v) state.glideFallSpeed = v end })
 	safeAddToggle(MoveSection, "NoclipToggle", { Text = "Noclip", Default = false, Callback = function(v) state.noclipEnabled = v end })
+	safeAddToggle(MoveSection, "NoPlayerCollideToggle", { Text = "Sem Colisao com Jogadores", Default = false, Callback = function(v) state.noPlayerCollideEnabled = if v then true else false end })
 	safeAddToggle(MoveSection, "InvisToggle", { Text = "Invisibilidade", Default = false, Callback = function(v) Mod.setInvisible(v) end })
+	safeAddToggle(MoveSection, "StealthModToggle", {
+		Text = "Modo Furtivo ADM (Invis + Noclip)", Default = false,
+		Callback = function(v)
+			local on = if v then true else false
+			state.stealthModEnabled = on
+			state.noclipEnabled = on
+			state.noPlayerCollideEnabled = on
+			Mod.setInvisible(on)
+		end,
+	})
+	safeAddButton(MoveSection, {
+		Text = "Limpar Efeitos Visuais / Particulas",
+		Callback = function()
+			Mod.cleanupLocalVisualEffects()
+		end,
+	})
+	safeAddButton(MoveSection, {
+		Text = "Destravar / Restaurar Estado Geral",
+		Callback = function()
+			Mod.resetAllPlayerStatesSafely()
+		end,
+	})
 
-	safeAddToggle(EspToggleSection, "EspEnable", { Text = "Ativar ESP Geral", Default = false, Callback = function(v) state.espEnabled = v; if not v then Mod.clearAllEsp() end end })
-	safeAddToggle(EspToggleSection, "EspSkeleton", { Text = "ESP Esqueleto (Todos)", Default = true, Callback = function(v) state.espSkeleton = if v then true else false end })
-	safeAddToggle(EspToggleSection, "EspBodyParts", { Text = "ESP Partes do Corpo (Todos)", Default = true, Callback = function(v) state.espBodyParts = if v then true else false end })
-	safeAddToggle(EspToggleSection, "EspShowHandTool", { Text = "Mostrar Item na Mao (Fora do Boneco)", Default = true, Callback = function(v) state.espShowHandTool = if v then true else false end })
-	safeAddToggle(EspToggleSection, "EspBox2D", { Text = "ESP Caixa 2D", Default = true, Callback = function(v) state.espBox2D = v end })
-	safeAddToggle(EspToggleSection, "EspAuraOwn", { Text = "ESP Aura", Default = true, Callback = function(v) state.espAura = v end })
-	safeAddToggle(EspToggleSection, "EspLine", { Text = "ESP Linha", Default = true, Callback = function(v) state.espLine = v end })
-	safeAddToggle(EspToggleSection, "EspName", { Text = "ESP Nome", Default = true, Callback = function(v) state.espName = v end })
-	safeAddToggle(EspToggleSection, "EspDistance", { Text = "ESP Distancia", Default = true, Callback = function(v) state.espDistance = v end })
+	-- Controles do seu boneco
+	safeAddToggle(EspToggleSection, "EspEnable", { Text = "Ativar ESP Geral", Default = false, Callback = function(v) state.espEnabled = v; if not Mod.hasAnyEspActive() then Mod.clearAllEsp() end end })
+	safeAddToggle(EspToggleSection, "EspSkeleton", { Text = "Meu: Esqueleto", Default = true, Callback = function(v) state.espSkeleton = if v then true else false end })
+	safeAddToggle(EspToggleSection, "EspBodyParts", { Text = "Meu: Partes do Corpo", Default = true, Callback = function(v) state.espBodyParts = if v then true else false end })
+	safeAddToggle(EspToggleSection, "EspShowHandTool", { Text = "Meu: Item na Mao", Default = true, Callback = function(v) state.espShowHandTool = if v then true else false end })
+	safeAddToggle(EspToggleSection, "EspBox2D", { Text = "Meu: Caixa 2D", Default = true, Callback = function(v) state.espBox2D = v end })
+	safeAddToggle(EspToggleSection, "EspAuraOwn", { Text = "Meu: Aura", Default = true, Callback = function(v) state.espAura = v end })
+	safeAddToggle(EspToggleSection, "EspLine", { Text = "Meu: Linha", Default = true, Callback = function(v) state.espLine = v end })
+	safeAddToggle(EspToggleSection, "EspName", { Text = "Meu: Nome", Default = true, Callback = function(v) state.espName = v end })
+	safeAddToggle(EspToggleSection, "EspDistance", { Text = "Meu: Distancia", Default = true, Callback = function(v) state.espDistance = v end })
 
-	safeAddToggle(EspScopeSection, "EspSelfInGeneral", { Text = "Meu Boneco Usa ESP Geral", Default = true, Callback = function(v) state.espSelfInGeneral = if v then true else false end })
+	-- Controles independentes dos outros jogadores (quando "Outros Usam Meu ESP" esta OFF)
+	safeAddToggle(EspOthersSection, "OthersEspSkeleton", { Text = "Outros: Esqueleto", Default = true, Callback = function(v) state.othersEspSkeleton = if v then true else false end })
+	safeAddToggle(EspOthersSection, "OthersEspBodyParts", { Text = "Outros: Partes do Corpo", Default = true, Callback = function(v) state.othersEspBodyParts = if v then true else false end })
+	safeAddToggle(EspOthersSection, "OthersEspShowHandTool", { Text = "Outros: Item na Mao", Default = true, Callback = function(v) state.othersEspShowHandTool = if v then true else false end })
+	safeAddToggle(EspOthersSection, "OthersEspBox2D", { Text = "Outros: Caixa 2D", Default = true, Callback = function(v) state.othersEspBox2D = v end })
+	safeAddToggle(EspOthersSection, "OthersEspAura", { Text = "Outros: Aura", Default = true, Callback = function(v) state.othersEspAura = v end })
+	safeAddToggle(EspOthersSection, "OthersEspLine", { Text = "Outros: Linha", Default = true, Callback = function(v) state.othersEspLine = v end })
+	safeAddToggle(EspOthersSection, "OthersEspName", { Text = "Outros: Nome", Default = true, Callback = function(v) state.othersEspName = v end })
+	safeAddToggle(EspOthersSection, "OthersEspDistance", { Text = "Outros: Distancia", Default = true, Callback = function(v) state.othersEspDistance = v end })
+
+	safeAddToggle(EspScopeSection, "EspSelfInGeneral", { Text = "Mostrar Meu Boneco no ESP", Default = true, Callback = function(v) state.espSelfInGeneral = if v then true else false end })
 	safeAddToggle(EspScopeSection, "EspOthersUseMyEsp", { Text = "Outros Usam Meu ESP", Default = false, Callback = function(v) state.espOthersUseMyEsp = if v then true else false end })
 
 	safeAddToggle(EspStyleSection, "EspExposedGreen", { Text = "Verde Quando Exposto", Default = true, Callback = function(v) state.espExposedGreen = v end })
@@ -2861,6 +3657,9 @@ do
 		Callback = function()
 			state.spectateWindowOpen = not state.spectateWindowOpen
 			UI.specGui.Enabled = state.spectateWindowOpen
+			UI.rowMenuFrame.Visible = false
+			UI.miniEspCfgFrame.Visible = false
+			Mod.refreshKnownPlayerAnchors()
 			Mod.refreshPlayerRecommendations()
 			Mod.updateSpectateStats()
 			Mod.refreshFreeCamVisual()
@@ -2872,30 +3671,118 @@ do
 end
 
 -- Eventos Espec
-UI.closeSpecBtn.MouseButton1Click:Connect(function() state.spectateWindowOpen = false; UI.specGui.Enabled = false end)
+UI.closeSpecBtn.MouseButton1Click:Connect(function()
+	state.spectateWindowOpen = false
+	UI.specGui.Enabled = false
+	UI.rowMenuFrame.Visible = false
+	UI.miniEspCfgFrame.Visible = false
+end)
+UI.clearSearchBtn.MouseButton1Click:Connect(function()
+	UI.searchBox.Text = ""
+	state.searchFilter = ""
+	UI.rowMenuFrame.Visible = false
+	UI.miniEspCfgFrame.Visible = false
+	Mod.refreshPlayerRecommendations()
+end)
+UI.sortDistBtn.MouseButton1Click:Connect(function()
+	state.sortByDistance = not state.sortByDistance
+	UI.sortDistBtn.Text = if state.sortByDistance then "Ordem: Perto" else "Ordem: A-Z"
+	UI.rowMenuFrame.Visible = false
+	UI.miniEspCfgFrame.Visible = false
+	Mod.refreshPlayerRecommendations()
+end)
 UI.searchBox:GetPropertyChangedSignal("Text"):Connect(function()
 	state.searchFilter = UI.searchBox.Text
+	UI.rowMenuFrame.Visible = false
+	UI.miniEspCfgFrame.Visible = false
 	Mod.refreshPlayerRecommendations()
-	local filtered = Mod.getFilteredPlayers()
-	if state.searchFilter ~= "" and #filtered > 0 then
-		Mod.selectTargetInstant(filtered[1])
-	end
 end)
-UI.searchBtn.MouseButton1Click:Connect(function()
-	local filtered = Mod.getFilteredPlayers()
-	if #filtered > 0 then
-		Mod.selectTargetInstant(filtered[1])
+UI.prevBtn.MouseButton1Click:Connect(function()
+	UI.rowMenuFrame.Visible = false
+	UI.miniEspCfgFrame.Visible = false
+	Mod.cycleTarget(-1)
+	Mod.refreshPlayerRecommendations()
+end)
+UI.nextBtn.MouseButton1Click:Connect(function()
+	UI.rowMenuFrame.Visible = false
+	UI.miniEspCfgFrame.Visible = false
+	Mod.cycleTarget(1)
+	Mod.refreshPlayerRecommendations()
+end)
+UI.stopBtn.MouseButton1Click:Connect(function()
+	UI.rowMenuFrame.Visible = false
+	UI.miniEspCfgFrame.Visible = false
+	Mod.stopSpectate()
+	Mod.refreshPlayerRecommendations()
+end)
+
+UI.menuMiniEspBtn.MouseButton1Click:Connect(function()
+	local plr = state.menuTargetPlayer
+	UI.rowMenuFrame.Visible = false
+	if plr and plr.Parent == Players then
+		runtime.miniBarEspUsers[plr.UserId] = not (runtime.miniBarEspUsers[plr.UserId] == true)
 		Mod.refreshPlayerRecommendations()
+		Mod.updateDrawingEsp()
 	end
 end)
-UI.prevBtn.MouseButton1Click:Connect(function() Mod.cycleTarget(-1); Mod.refreshPlayerRecommendations() end)
-UI.nextBtn.MouseButton1Click:Connect(function() Mod.cycleTarget(1); Mod.refreshPlayerRecommendations() end)
-UI.stopBtn.MouseButton1Click:Connect(function() Mod.stopSpectate(); Mod.refreshPlayerRecommendations() end)
+UI.menuMiniCfgBtn.MouseButton1Click:Connect(function()
+	UI.rowMenuFrame.Visible = false
+	UI.miniEspCfgFrame.Visible = not UI.miniEspCfgFrame.Visible
+end)
+UI.closeMiniCfgBtn.MouseButton1Click:Connect(function()
+	UI.miniEspCfgFrame.Visible = false
+end)
+UI.menuBlacklistBtn.MouseButton1Click:Connect(function()
+	local plr = state.menuTargetPlayer
+	UI.rowMenuFrame.Visible = false
+	if plr and plr.Parent == Players then
+		local nextBl = not (runtime.blacklistedUsers[plr.UserId] == true)
+		runtime.blacklistedUsers[plr.UserId] = nextBl
+		if nextBl then
+			runtime.miniBarEspUsers[plr.UserId] = true
+		end
+		Mod.refreshPlayerRecommendations()
+		Mod.updateSpectateStats()
+		Mod.updateDrawingEsp()
+	end
+end)
+UI.menuCopyUserBtn.MouseButton1Click:Connect(function()
+	local plr = state.menuTargetPlayer
+	UI.rowMenuFrame.Visible = false
+	if plr then
+		safeClipboardSet("@" .. plr.Name)
+	end
+end)
+UI.menuCopyIdBtn.MouseButton1Click:Connect(function()
+	local plr = state.menuTargetPlayer
+	UI.rowMenuFrame.Visible = false
+	if plr then
+		safeClipboardSet(tostring(plr.UserId))
+	end
+end)
+UI.menuToggleEspBtn.MouseButton1Click:Connect(function()
+	local plr = state.menuTargetPlayer
+	UI.rowMenuFrame.Visible = false
+	if plr then
+		runtime.hiddenEspPlayers[plr] = not (runtime.hiddenEspPlayers[plr] == true)
+		Mod.refreshPlayerRecommendations()
+		Mod.updateDrawingEsp()
+	end
+end)
+UI.menuPullBtn.MouseButton1Click:Connect(function()
+	local plr = state.menuTargetPlayer
+	UI.rowMenuFrame.Visible = false
+	if plr and plr.Parent == Players then
+		local ok, msg = Mod.tryPullPlayer(plr)
+		UI.infoMetaLabel.Text = (if ok then "Puxar: " else "Aviso: ") .. tostring(msg)
+	end
+end)
 
 -- 10. Loops e inicializacao
 for _, plr in ipairs(Players:GetPlayers()) do
 	Mod.trackPlayerTrail(plr)
 end
+Mod.refreshKnownPlayerAnchors()
 
 if localPlayer.Character then
 	task.spawn(Mod.bindLocalCharacterFly, localPlayer.Character)
@@ -2906,12 +3793,21 @@ end
 
 table.insert(runtime.connections, Players.PlayerAdded:Connect(function(p)
 	Mod.trackPlayerTrail(p)
+	Mod.refreshKnownPlayerAnchors()
 	if state.spectateWindowOpen then
 		Mod.refreshPlayerRecommendations()
 	end
 end))
 
 table.insert(runtime.connections, Players.PlayerRemoving:Connect(function(removed)
+	runtime.hiddenEspPlayers[removed] = nil
+	runtime.miniBarEspUsers[removed.UserId] = nil
+	runtime.lastKnownPositions[removed.UserId] = nil
+	if state.menuTargetPlayer == removed then
+		state.menuTargetPlayer = nil
+		UI.rowMenuFrame.Visible = false
+		UI.miniEspCfgFrame.Visible = false
+	end
 	Mod.untrackPlayerTrail(removed)
 	if runtime.espEntries[removed] then
 		Mod.clearEspEntry(runtime.espEntries[removed])
@@ -2956,9 +3852,21 @@ table.insert(runtime.connections, RunService.Stepped:Connect(function()
 			end
 		end
 	end
+	if state.noPlayerCollideEnabled then
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= localPlayer and plr.Character then
+				for _, part in ipairs(plr.Character:GetDescendants()) do
+					if part:IsA("BasePart") and part.CanCollide then
+						part.CanCollide = false
+					end
+				end
+			end
+		end
+	end
 end))
 
 table.insert(runtime.connections, RunService.RenderStepped:Connect(function(dt)
+	local cam = getActiveCamera()
 	runtime.fpsFrames += 1
 	local now = os.clock()
 	local frameMs = math.clamp(dt * 1000, 1, 500)
@@ -2968,6 +3876,11 @@ table.insert(runtime.connections, RunService.RenderStepped:Connect(function(dt)
 		runtime.currentFps = math.max(1, math.round(runtime.fpsFrames / (now - runtime.fpsLastSample)))
 		runtime.fpsFrames = 0
 		runtime.fpsLastSample = now
+	end
+
+	if (now - runtime.lastAnchorScanAt) >= 0.08 then
+		runtime.lastAnchorScanAt = now
+		Mod.refreshKnownPlayerAnchors()
 	end
 
 	if state.fpsMsWindowOpen and (now - runtime.lastStatsTick) >= 0.15 then
@@ -2980,12 +3893,12 @@ table.insert(runtime.connections, RunService.RenderStepped:Connect(function(dt)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local stepDt = math.min(dt, 0.05)
 
-	if state.freeCamEnabled then
-		if camera.CameraType ~= Enum.CameraType.Scriptable then
-			camera.CameraType = Enum.CameraType.Scriptable
+	if state.freeCamEnabled and cam then
+		if cam.CameraType ~= Enum.CameraType.Scriptable then
+			cam.CameraType = Enum.CameraType.Scriptable
 		end
 		if state.freeCamPos == nil then
-			state.freeCamPos = camera.CFrame.Position
+			state.freeCamPos = cam.CFrame.Position
 		end
 		if hum and hum.WalkSpeed ~= 0 then
 			hum.WalkSpeed = 0
@@ -3012,13 +3925,13 @@ table.insert(runtime.connections, RunService.RenderStepped:Connect(function(dt)
 		local disp = (forward * moveForward) + (right * moveRight) + (Vector3.yAxis * moveUp)
 		if disp.Magnitude > 1 then disp = disp.Unit end
 		state.freeCamPos += disp * state.freeCamSpeed * stepDt
-		camera.CFrame = CFrame.new(state.freeCamPos) * rotCf
+		cam.CFrame = CFrame.new(state.freeCamPos) * rotCf
 		Mod.requestFreeCamAreaStream(state.freeCamPos, now, disp.Magnitude <= 0.01)
 	else
 		if state.speedPowerEnabled and hum and hum.WalkSpeed ~= state.speedPowerValue then
 			hum.WalkSpeed = state.speedPowerValue
 		end
-		if state.flyArmed and state.flyActive and root and hum then
+		if state.flyArmed and state.flyActive and root and root:IsA("BasePart") and hum then
 			if not state.keepFlyingOnGround and state.flyVerticalAxis <= 0.03 then
 				local floorPos, _, foundFloor = Mod.probeFloorBelow(root.Position)
 				if foundFloor and floorPos and (root.Position.Y - floorPos.Y) <= ((hum.HipHeight > 0 and hum.HipHeight + 1.15) or 3.15) then
@@ -3055,8 +3968,8 @@ table.insert(runtime.connections, RunService.RenderStepped:Connect(function(dt)
 			end
 
 			local nextPos = Vector3.new(nextX, nextY, nextZ)
-			if state.shiftLockEnabled then
-				local flatLook = Vector3.new(camera.CFrame.LookVector.X, 0, camera.CFrame.LookVector.Z)
+			if state.shiftLockEnabled and cam then
+				local flatLook = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
 				root.CFrame = if flatLook.Magnitude > 0.001 then CFrame.lookAt(nextPos, nextPos + flatLook.Unit) else CFrame.new(nextPos)
 			elseif horizDir.Magnitude > 0.01 then
 				root.CFrame = CFrame.lookAt(nextPos, nextPos + horizDir)
@@ -3064,21 +3977,17 @@ table.insert(runtime.connections, RunService.RenderStepped:Connect(function(dt)
 				local flatCur = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
 				root.CFrame = if flatCur.Magnitude > 0.001 then CFrame.lookAt(nextPos, nextPos + flatCur.Unit) else CFrame.new(nextPos)
 			end
-		elseif state.shiftLockEnabled and root and hum and hum.Health > 0 then
+		elseif state.shiftLockEnabled and root and root:IsA("BasePart") and hum and hum.Health > 0 then
 			Mod.alignCharacterToCameraYaw(root, hum)
 		end
 
-		if state.spectateEnabled then
+		if state.spectateEnabled and cam then
 			local target = state.spectateTarget
 			if not target or target.Parent ~= Players then
 				Mod.cycleTarget(1)
 				Mod.refreshPlayerRecommendations()
 			else
-				local targetHum = target.Character and target.Character:FindFirstChildOfClass("Humanoid")
-				if targetHum and camera.CameraSubject ~= targetHum then
-					camera.CameraType = Enum.CameraType.Custom
-					camera.CameraSubject = targetHum
-				end
+				Mod.syncSpectateCamera(target, now)
 				if state.spectateWindowOpen then
 					Mod.updateSpectateStats()
 				end
@@ -3151,6 +4060,7 @@ table.insert(runtime.connections, RunService.Heartbeat:Connect(function()
 end))
 
 env.__THS_SEMI_ADMIN_STOP = function()
+	local cam = getActiveCamera()
 	state.freeCamEnabled = false
 	Mod.applyFreeCamCharacterPause(false)
 	Mod.disarmFly()
@@ -3159,10 +4069,17 @@ env.__THS_SEMI_ADMIN_STOP = function()
 	state.shiftLockEnabled = false
 	state.trailEnabled = false
 	state.espEnabled = false
-	camera.CameraType = Enum.CameraType.Custom
+	table.clear(runtime.miniBarEspUsers)
+	table.clear(runtime.blacklistedUsers)
+	if cam then
+		cam.CameraType = Enum.CameraType.Custom
+		local hum = localPlayer.Character and localPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if hum then
+			cam.CameraSubject = hum
+		end
+	end
 	local hum = localPlayer.Character and localPlayer.Character:FindFirstChildOfClass("Humanoid")
 	if hum then
-		camera.CameraSubject = hum
 		if state.baseWalkSpeed ~= nil then hum.WalkSpeed = state.baseWalkSpeed end
 		if state.baseJumpPower ~= nil then hum.JumpPower = state.baseJumpPower end
 	end
@@ -3178,4 +4095,5 @@ env.__THS_SEMI_ADMIN_STOP = function()
 	for _, g in ipairs({ UI.flyFloatGui, UI.powerButtonsGui, UI.shiftLockFloatGui, UI.statsGui, UI.specGui }) do
 		if g then g:Destroy() end
 	end
+	env.__THS_SEMI_ADMIN_STOP = nil
 end
