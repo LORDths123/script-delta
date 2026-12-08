@@ -26,7 +26,9 @@ Coleção de scripts universais em Lua para executores, feita por hobby, curiosi
 
 * **Ponto de restauração** (`Ponto de restauração`) - é um TP/ponto de restauração, caso vc queira aromatizar ou se mover mais rápidas 
 
-* **Linha do tempo ** (`Linha do tempo`) - mostra por onde você passou e por onde os player passaram 
+* **Linha do tempo** (`Linha do tempo`) - mostra por onde você passou e por onde os player passaram 
+
+* **ADM** (`ADM`) - conceder poderes de administrador 
 
 ---
 
@@ -121,6 +123,12 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-del
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/linha%20do%20tempo"))()
+
+```
+* **`11.ADM`**
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/ADM.lua"))()
 
 ```
 ##
