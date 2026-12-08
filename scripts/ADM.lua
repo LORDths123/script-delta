@@ -195,7 +195,7 @@ if not Velvet then
 				AddTab = function(_, tabName)
 					local scroll = Instance.new("ScrollingFrame")
 					scroll.Size = UDim2.fromScale(1, 1)
-					scroll.CanvasSize = UDim2.fromOffset(0, 440)
+					scroll.CanvasSize = UDim2.fromOffset(0, 420)
 					scroll.ScrollBarThickness = 3
 					scroll.BackgroundTransparency = 1
 					scroll.Visible = (#tabs == 0)
@@ -347,7 +347,6 @@ local state = {
 
 	noclipEnabled = false,
 	invisibleEnabled = false,
-	rainbowGlowEnabled = false,
 
 	trailEnabled = false,
 	onlyLocalPlayer = false,
@@ -401,7 +400,6 @@ local connections = {}
 local charHookConns = {}
 local invisWatchConns = {}
 local savedInvisProps = {} -- [Instance] = { propName = oldValue }
-local selfRainbowHighlight = nil
 local thumbnailCache = {}
 local rootTrailFolder = nil
 local espAuraFolder = nil
@@ -693,7 +691,7 @@ downHintLbl.Text = "DESCER"
 downHintLbl.TextColor3 = Color3.fromRGB(165, 215, 255)
 downHintLbl.Font = Enum.Font.GothamBold
 downHintLbl.TextSize = 9
-downHintLbl.Parent = verticalStickPad
+upHintLbl.Parent = verticalStickPad
 
 local verticalThumb = Instance.new("TextButton")
 verticalThumb.Name = "VerticalFlyThumb"
@@ -2408,7 +2406,7 @@ local playerListLayout = Instance.new("UIListLayout")
 playerListLayout.Padding = UDim.new(0, 3)
 playerListLayout.Parent = playerListScroll
 
--- 10. Funcoes de Espec, Camera Livre, Invisibilidade persistente e Brilho Multicolorido
+-- 10. Funcoes de Espec, Camera Livre e Invisibilidade persistente (inclui acessorios, armas/tools e efeitos)
 refreshFreeCamVisual = function()
 	if state.freeCamEnabled then
 		if freeCamSpecBtn then
@@ -2794,53 +2792,6 @@ local function setInvisible(enabled)
 	end
 end
 
--- Brilho multicolorido no personagem local
-local function destroySelfRainbowHighlight()
-	if selfRainbowHighlight then
-		pcall(function()
-			selfRainbowHighlight:Destroy()
-		end)
-		selfRainbowHighlight = nil
-	end
-end
-
-local function updateSelfRainbowGlow(now)
-	if not state.rainbowGlowEnabled then
-		destroySelfRainbowHighlight()
-		return
-	end
-
-	local char = localPlayer.Character
-	if not char or not char.Parent then
-		destroySelfRainbowHighlight()
-		return
-	end
-
-	pcall(function()
-		if not selfRainbowHighlight or not selfRainbowHighlight.Parent then
-			local hl = Instance.new("Highlight")
-			hl.Name = "THS_SelfRainbowGlow"
-			hl.DepthMode = Enum.HighlightDepthMode.Occluded
-			hl.FillTransparency = 0.48
-			hl.OutlineTransparency = 0.05
-			hl.Adornee = char
-			hl.Parent = ensureEspAuraFolder()
-			selfRainbowHighlight = hl
-		else
-			selfRainbowHighlight.Adornee = char
-			selfRainbowHighlight.Parent = ensureEspAuraFolder()
-		end
-
-		local hueMain = (now * 0.35) % 1
-		local hueOutline = (hueMain + 0.16) % 1
-		local pulse = (math.sin(now * 4.5) + 1) * 0.5
-
-		selfRainbowHighlight.FillColor = Color3.fromHSV(hueMain, 1, 1)
-		selfRainbowHighlight.OutlineColor = Color3.fromHSV(hueOutline, 0.9, 1)
-		selfRainbowHighlight.FillTransparency = 0.42 + (pulse * 0.22)
-	end)
-end
-
 -- 11. Controles na Velvet UI
 safeAddToggle(MoveSection, "FlyArmToggle", {
 	Text = "Modo Fly",
@@ -2936,17 +2887,6 @@ safeAddToggle(MoveSection, "InvisToggle", {
 	Default = false,
 	Callback = function(v)
 		setInvisible(v)
-	end,
-})
-
-safeAddToggle(MoveSection, "RainbowGlowToggle", {
-	Text = "Brilho Colorido",
-	Default = false,
-	Callback = function(v)
-		state.rainbowGlowEnabled = if v then true else false
-		if not state.rainbowGlowEnabled then
-			destroySelfRainbowHighlight()
-		end
 	end,
 })
 
@@ -3249,8 +3189,6 @@ table.insert(connections, RunService.RenderStepped:Connect(function(dt)
 		statsLabel.Text = string.format("FPS: %d | MS: %d", currentFps, math.round(smoothedMs))
 	end
 
-	updateSelfRainbowGlow(now)
-
 	local char = localPlayer.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -3509,8 +3447,6 @@ local function cleanupAll()
 	state.invisibleEnabled = false
 	clearInvisWatchers()
 	restoreAllInvisibilityProps()
-	state.rainbowGlowEnabled = false
-	destroySelfRainbowHighlight()
 	state.speedPowerEnabled = false
 	state.shiftLockEnabled = false
 	state.shiftLockFloatVisible = false
