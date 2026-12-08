@@ -2,7 +2,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local localPlayer = Players.LocalPlayer
+local localPlayer = Players.localPlayer
 local camera = workspace.CurrentCamera
 local playerGui = localPlayer:WaitForChild("PlayerGui")
 
