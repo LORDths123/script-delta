@@ -2,7 +2,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local localPlayer = Players.localPlayer
+local localPlayer = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local playerGui = localPlayer:WaitForChild("PlayerGui")
 
@@ -281,6 +281,7 @@ local BOX_STYLES = {
 }
 
 local LOCAL_TRAIL_COLOR = Color3.fromRGB(235, 165, 255)
+local SELF_AURA_COLOR = Color3.fromRGB(235, 165, 255)
 local EXPOSED_GREEN_COLOR = Color3.fromRGB(45, 255, 110)
 local DEFAULT_BOX_COLOR = Color3.fromRGB(225, 210, 255)
 local DEFAULT_LINE_COLOR = Color3.fromRGB(165, 130, 255)
@@ -368,9 +369,7 @@ local state = {
 	espName = true,
 	espDistance = true,
 	espExposedGreen = true,
-	espAura = true,
-	espLocalPinkGlow = false,
-	espOthersPinkGlow = false,
+	espAura = true, -- Aura apenas para o proprio jogador (localPlayer)
 	espMaxDistance = math.huge,
 	espInterval = 0.02,
 
@@ -396,8 +395,8 @@ local state = {
 }
 
 local playerStates = {} -- [Player] = trailState
-local espEntries = {} -- [Player] = drawing + highlight entry
-local localPinkGlowHighlight = nil
+local espEntries = {} -- [Player] = drawing entry (outros jogadores)
+local selfAuraHighlight = nil -- Highlight exclusivo do proprio personagem
 local usedColorKeys = {} -- [string] = Player/string
 local connections = {}
 local charHookConns = {}
@@ -1433,12 +1432,12 @@ local function ensureEspAuraFolder()
 	if espAuraFolder and espAuraFolder.Parent then
 		return espAuraFolder
 	end
-	local old = workspace:FindFirstChild("THS_DrawingEsp_Auras")
+	local old = workspace:FindFirstChild("THS_SelfEsp_Aura")
 	if old then
 		old:Destroy()
 	end
 	local f = Instance.new("Folder")
-	f.Name = "THS_DrawingEsp_Auras"
+	f.Name = "THS_SelfEsp_Aura"
 	f.Parent = workspace
 	espAuraFolder = f
 	return f
@@ -1898,7 +1897,52 @@ local function untrackPlayerTrail(plr)
 	releasePlayerColor(tState)
 end
 
--- 6. ESP Drawing Completo + ESP Aura propria do ESP + ESP Glow Rosa Local/Outros
+-- 6. ESP Drawing (outros jogadores) + ESP Aura exclusivo para si mesmo (localPlayer)
+local function ensureSelfAuraHighlight()
+	if selfAuraHighlight and selfAuraHighlight.Parent then
+		return selfAuraHighlight
+	end
+	local h = Instance.new("Highlight")
+	h.Name = "SelfEspOwnAura_" .. tostring(localPlayer.UserId)
+	h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	h.FillColor = SELF_AURA_COLOR
+	h.FillTransparency = 0.82
+	h.OutlineColor = SELF_AURA_COLOR
+	h.OutlineTransparency = 0.08
+	h.Enabled = false
+	h.Parent = ensureEspAuraFolder()
+	selfAuraHighlight = h
+	return h
+end
+
+local function updateSelfEspAura()
+	local myChar = localPlayer.Character
+	local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+	local active = state.espEnabled and state.espAura and (myChar ~= nil) and (myHum ~= nil) and (myHum.Health > 0)
+
+	if not active then
+		if selfAuraHighlight then
+			selfAuraHighlight.Enabled = false
+			selfAuraHighlight.Adornee = nil
+		end
+		return
+	end
+
+	local h = ensureSelfAuraHighlight()
+	h.Parent = ensureEspAuraFolder()
+	h.Adornee = myChar
+	h.FillColor = SELF_AURA_COLOR
+	h.OutlineColor = SELF_AURA_COLOR
+	h.Enabled = true
+end
+
+local function clearSelfEspAura()
+	if selfAuraHighlight then
+		selfAuraHighlight:Destroy()
+		selfAuraHighlight = nil
+	end
+end
+
 local function createCornerLines()
 	local corners = {}
 	for i = 1, 8 do
@@ -1931,61 +1975,11 @@ local function removeCornerLines(corners)
 	end
 end
 
-local function updateLocalPinkGlow()
-	if not state.espLocalPinkGlow then
-		if localPinkGlowHighlight then
-			localPinkGlowHighlight.Enabled = false
-			localPinkGlowHighlight.Adornee = nil
-		end
-		return
-	end
-
-	local char = localPlayer.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not char or not hum or hum.Health <= 0 then
-		if localPinkGlowHighlight then
-			localPinkGlowHighlight.Enabled = false
-			localPinkGlowHighlight.Adornee = nil
-		end
-		return
-	end
-
-	if not localPinkGlowHighlight or not localPinkGlowHighlight.Parent then
-		local hl = Instance.new("Highlight")
-		hl.Name = "EspLocalPinkGlow_" .. tostring(localPlayer.UserId)
-		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-		hl.FillColor = LOCAL_TRAIL_COLOR
-		hl.FillTransparency = 0.65
-		hl.OutlineColor = LOCAL_TRAIL_COLOR
-		hl.OutlineTransparency = 0
-		hl.Parent = ensureEspAuraFolder()
-		localPinkGlowHighlight = hl
-	end
-
-	localPinkGlowHighlight.Parent = ensureEspAuraFolder()
-	localPinkGlowHighlight.Adornee = char
-	localPinkGlowHighlight.FillColor = LOCAL_TRAIL_COLOR
-	localPinkGlowHighlight.FillTransparency = 0.65
-	localPinkGlowHighlight.OutlineColor = LOCAL_TRAIL_COLOR
-	localPinkGlowHighlight.OutlineTransparency = 0
-	localPinkGlowHighlight.Enabled = true
-end
-
 local function getOrCreateEspEntry(plr)
 	local existing = espEntries[plr]
 	if existing then
 		return existing
 	end
-
-	local highlight = Instance.new("Highlight")
-	highlight.Name = "EspOwnAura_" .. tostring(plr.UserId)
-	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-	highlight.FillColor = DEFAULT_BOX_COLOR
-	highlight.FillTransparency = 0.85
-	highlight.OutlineColor = DEFAULT_BOX_COLOR
-	highlight.OutlineTransparency = 0.1
-	highlight.Enabled = false
-	highlight.Parent = ensureEspAuraFolder()
 
 	local entry = {
 		fullBox = safeDrawingNew("Square", {
@@ -2018,7 +2012,6 @@ local function getOrCreateEspEntry(plr)
 			Outline = true,
 			Text = "",
 		}),
-		aura = highlight,
 	}
 
 	espEntries[plr] = entry
@@ -2034,9 +2027,6 @@ local function hideEspEntry(entry)
 	safeDrawingHide(entry.tracer)
 	safeDrawingHide(entry.nameText)
 	safeDrawingHide(entry.distText)
-	if entry.aura then
-		entry.aura.Enabled = false
-	end
 end
 
 local function clearEspEntry(entry)
@@ -2048,10 +2038,6 @@ local function clearEspEntry(entry)
 	safeDrawingRemove(entry.tracer)
 	safeDrawingRemove(entry.nameText)
 	safeDrawingRemove(entry.distText)
-	if entry.aura then
-		entry.aura:Destroy()
-		entry.aura = nil
-	end
 end
 
 local function clearAllEsp()
@@ -2059,10 +2045,7 @@ local function clearAllEsp()
 		clearEspEntry(entry)
 		espEntries[plr] = nil
 	end
-	if localPinkGlowHighlight then
-		localPinkGlowHighlight:Destroy()
-		localPinkGlowHighlight = nil
-	end
+	clearSelfEspAura()
 	if espAuraFolder then
 		espAuraFolder:Destroy()
 		espAuraFolder = nil
@@ -2120,17 +2103,18 @@ local function getLineOrigin(vp)
 end
 
 local function updateDrawingEsp()
-	updateLocalPinkGlow()
-
 	if not state.espEnabled then
 		for _, entry in pairs(espEntries) do
 			hideEspEntry(entry)
 		end
+		updateSelfEspAura()
 		return
 	end
 
+	updateSelfEspAura()
+
 	for plr, entry in pairs(espEntries) do
-		if plr.Parent ~= Players then
+		if plr.Parent ~= Players or plr == localPlayer then
 			clearEspEntry(entry)
 			espEntries[plr] = nil
 		end
@@ -2153,24 +2137,7 @@ local function updateDrawingEsp()
 
 			if char and hum and hum.Health > 0 and withinRange then
 				local exposed = state.espExposedGreen and isTargetExposed(char, root)
-				local activeColor = if state.espOthersPinkGlow
-					then LOCAL_TRAIL_COLOR
-					elseif exposed then EXPOSED_GREEN_COLOR
-					else DEFAULT_BOX_COLOR
-
-				if entry.aura then
-					if state.espAura or state.espOthersPinkGlow then
-						entry.aura.Parent = ensureEspAuraFolder()
-						entry.aura.Adornee = char
-						entry.aura.FillColor = activeColor
-						entry.aura.OutlineColor = activeColor
-						entry.aura.FillTransparency = if state.espOthersPinkGlow then 0.65 else 0.85
-						entry.aura.OutlineTransparency = if state.espOthersPinkGlow then 0 else 0.1
-						entry.aura.Enabled = true
-					else
-						entry.aura.Enabled = false
-					end
-				end
+				local activeColor = if exposed then EXPOSED_GREEN_COLOR else DEFAULT_BOX_COLOR
 
 				local screenPos, onScreen = camera:WorldToViewportPoint(root.Position)
 				if onScreen and screenPos.Z > 2 then
@@ -2201,10 +2168,7 @@ local function updateDrawingEsp()
 					if state.espLine and entry.tracer then
 						entry.tracer.From = getLineOrigin(vp)
 						entry.tracer.To = Vector2.new(screenPos.X, topLeftY + boxH * 0.5)
-						entry.tracer.Color = if state.espOthersPinkGlow
-							then LOCAL_TRAIL_COLOR
-							elseif exposed then EXPOSED_GREEN_COLOR
-							else DEFAULT_LINE_COLOR
+						entry.tracer.Color = if exposed then EXPOSED_GREEN_COLOR else DEFAULT_LINE_COLOR
 						entry.tracer.Visible = true
 					else
 						safeDrawingHide(entry.tracer)
@@ -2214,10 +2178,7 @@ local function updateDrawingEsp()
 						if state.espName then
 							entry.nameText.Text = plr.DisplayName
 							entry.nameText.Position = Vector2.new(screenPos.X, topLeftY - 18)
-							entry.nameText.Color = if state.espOthersPinkGlow
-								then LOCAL_TRAIL_COLOR
-								elseif exposed then EXPOSED_GREEN_COLOR
-								else Color3.fromRGB(255, 255, 255)
+							entry.nameText.Color = if exposed then EXPOSED_GREEN_COLOR else Color3.fromRGB(255, 255, 255)
 							entry.nameText.Visible = true
 						else
 							safeDrawingHide(entry.nameText)
@@ -2228,10 +2189,7 @@ local function updateDrawingEsp()
 						if state.espDistance then
 							entry.distText.Text = tostring(math.floor(distStuds)) .. "m"
 							entry.distText.Position = Vector2.new(screenPos.X, topLeftY + boxH + 4)
-							entry.distText.Color = if state.espOthersPinkGlow
-								then LOCAL_TRAIL_COLOR
-								elseif exposed then EXPOSED_GREEN_COLOR
-								else Color3.fromRGB(130, 225, 255)
+							entry.distText.Color = if exposed then EXPOSED_GREEN_COLOR else Color3.fromRGB(130, 225, 255)
 							entry.distText.Visible = true
 						else
 							safeDrawingHide(entry.distText)
@@ -2298,7 +2256,7 @@ local TrailTab = Window:AddTab("Trilha", "sparkles")
 local SpecTab = Window:AddTab("Espec", "user")
 
 local MoveSection = MainTab:AddSection("Movimentacao & Estado")
-local EspToggleSection = EspTab:AddSection("ESP Drawing & Aura")
+local EspToggleSection = EspTab:AddSection("ESP Drawing & Aura (Eu)")
 local EspStyleSection = EspTab:AddSection("Estilo Caixa, Linha & Alcance")
 local TrailSection = TrailTab:AddSection("Trilha 3D (Mundo)")
 local SpecControlSection = SpecTab:AddSection("Espectador, Camera Livre & FPS/MS")
@@ -2396,6 +2354,7 @@ infoHpLabel.BackgroundTransparency = 1
 infoHpLabel.Text = "Vida: -"
 infoHpLabel.TextColor3 = Color3.fromRGB(120, 230, 150)
 infoHpLabel.TextXAlignment = Enum.TextXAlignment.Left
+infoNameLabel.Font = Enum.Font.GothamBold
 infoHpLabel.Font = Enum.Font.GothamBold
 infoHpLabel.TextSize = 13
 infoHpLabel.Parent = specFrame
@@ -2959,29 +2918,10 @@ safeAddToggle(EspToggleSection, "EspEnable", {
 	Callback = function(v)
 		state.espEnabled = v
 		if not v then
-			for _, entry in pairs(espEntries) do
-				hideEspEntry(entry)
-			end
-		end
-	end,
-})
-
-safeAddToggle(EspToggleSection, "EspLocalPinkGlow", {
-	Text = "ESP Glow Rosa (Apenas Eu)",
-	Default = false,
-	Callback = function(v)
-		state.espLocalPinkGlow = if v then true else false
-		updateLocalPinkGlow()
-	end,
-})
-
-safeAddToggle(EspToggleSection, "EspOthersPinkGlow", {
-	Text = "ESP Glow Rosa (Outros Players)",
-	Default = false,
-	Callback = function(v)
-		state.espOthersPinkGlow = if v then true else false
-		if state.espOthersPinkGlow and not state.espEnabled then
-			state.espEnabled = true
+			clearAllEsp()
+		else
+			updateSelfEspAura()
+			updateDrawingEsp()
 		end
 	end,
 })
@@ -2994,11 +2934,12 @@ safeAddToggle(EspToggleSection, "EspBox2D", {
 	end,
 })
 
-safeAddToggle(EspToggleSection, "EspAuraOwn", {
-	Text = "ESP Aura",
+safeAddToggle(EspToggleSection, "EspAuraSelf", {
+	Text = "ESP Aura (Eu)",
 	Default = true,
 	Callback = function(v)
-		state.espAura = v
+		state.espAura = if v then true else false
+		updateSelfEspAura()
 	end,
 })
 
@@ -3200,9 +3141,7 @@ if localPlayer.Character then
 	if state.invisibleEnabled then
 		bindInvisibilityWatchers(localPlayer.Character)
 	end
-	if state.espLocalPinkGlow then
-		updateLocalPinkGlow()
-	end
+	updateSelfEspAura()
 end
 
 table.insert(connections, Players.PlayerAdded:Connect(function(p)
@@ -3236,6 +3175,7 @@ table.insert(connections, localPlayer.CharacterAdded:Connect(function(char)
 	resetFlyVerticalAnalog()
 	refreshFlyFloatVisual()
 	task.spawn(bindLocalCharacterFly, char)
+	updateSelfEspAura()
 	if state.invisibleEnabled then
 		bindInvisibilityWatchers(char)
 		task.delay(0.25, function()
@@ -3244,12 +3184,13 @@ table.insert(connections, localPlayer.CharacterAdded:Connect(function(char)
 			end
 		end)
 	end
-	if state.espLocalPinkGlow then
-		task.delay(0.15, updateLocalPinkGlow)
-	end
 	if not state.spectateEnabled and not state.freeCamEnabled then
 		stopSpectate()
 	end
+end))
+
+table.insert(connections, localPlayer.CharacterRemoving:Connect(function()
+	updateSelfEspAura()
 end))
 
 table.insert(connections, RunService.Stepped:Connect(function()
@@ -3547,8 +3488,6 @@ local function cleanupAll()
 	state.keepFlyingOnGround = false
 	state.trailEnabled = false
 	state.espEnabled = false
-	state.espLocalPinkGlow = false
-	state.espOthersPinkGlow = false
 
 	camera.CameraType = Enum.CameraType.Custom
 	local hum = localPlayer.Character and localPlayer.Character:FindFirstChildOfClass("Humanoid")
