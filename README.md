@@ -1,4 +1,4 @@
-## script-delta
+## Script-delta
 
 Coleção de scripts universais em Lua para executores, feita por hobby, curiosidade e diversão.
 
@@ -8,23 +8,25 @@ Coleção de scripts universais em Lua para executores, feita por hobby, curiosi
 
 ## Scripts disponíveis
 
-* **Universal Utilitários** (`universal Utilitári.lua`) - Ferramentas utilitárias universais.
+* **Universal Utilitários** (`Universal Utilitári.lua`) - Ferramentas utilitárias universais.
 
 * **SilentAim HK Lite** (`SilentAim HK.lua`) - Script focado em assistência de mira.
 
 * **Maxima Otimização** (`Maxima Otimização.lua`) - Ajustes voltados para desempenho e fluidez.
 
-* **Corra ou Morra!** (`Corra ou Morra!.lua`) - Script dedicado ao modo de jogo.
+* **Corra ou Morra!** (`Corra ou Morra!.lua`) - Aimbotfocadona porcentagemde vida.
 
 * **Aimbot Lite v55** (`Aimbot Lite v55`) - Versão leve de aimbot
 
 * **Nmap blox** (`Nmap blox`) - exploração de brechas em jogos 
 
-* **kit de sobrevivência e terror** (`kit de sobrevivência e terror`) - kit de sobrevivência para qualquer modo de jogo
+* **Kit de sobrevivência e terror** (`Kit de sobrevivência e terror`) - kit de sobrevivência para qualquer modo de jogo
 
-* **hk avançado** (`HK avançado`) - uma versão de Hk avançado 
+* **HK avançado** (`HK avançado`) - uma versão do Hk avançado 
 
-* **ponto de restauração** (`ponto de restauração`) - é um TP/ponto de restauração, caso vc queira aromatizar ou se mover mais rápidas 
+* **Ponto de restauração** (`Ponto de restauração`) - é um TP/ponto de restauração, caso vc queira aromatizar ou se mover mais rápidas 
+
+* **Linha do tempo ** (`Linha do tempo`) - mostra por onde você passou e por onde os player passaram 
 
 ---
 
@@ -52,66 +54,73 @@ Consulta o ficheiro `LICENSE` na raiz do repositório para ver as condições de
 
 
 
-* **`1. Universal Utilitári:`**
+* **`1.Universal Utilitári:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/universal%20Utilit%C3%A1ri.lua.txt"))()
 
 ```
 ##
-* **`2. SilentAim HK:`**
+* **`2.SilentAim HK:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/SilentAim%20HK.lua.txt"))()
 
 ```
 ##
-* **`3. Maxima Otimização:`**
+* **`3.Maxima Otimização:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/Maxima%20Otimiza%C3%A7%C3%A3o.lua.txt"))()
 
 ```
 ##
-* **`4. Corra ou Morra!:`**
+* **`4.Corra ou Morra!:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/Corra%20ou%20Morra!.lua.txt"))()
 
 ```
 ##
-* **`5. Aimbot Lite v55:`**
+* **`5.Aimbot Lite v55:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/Aimbot%20Lite%20v55.lua.txt"))()
 
 ```
 ##
-* **`6. Nmap Blox:`**
+* **`6.Nmap Blox:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/Nmap%20Blox.lua.txt"))()
 
 ```
 ##
-* **`7. KIT DE SOBREVIVENCIA E TERROR:`**
+* **`7.KIT DE SOBREVIVENCIA E TERROR:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/KIT%20DE%20SOBREVIVENCIA%20E%20TERROR.lua.txt"))()
 
 ```
 ##
-* **`8. HK avançado:`**
+* **`8.HK avançado:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/hk%20avan%C3%A7ado.lua.txt"))()
 
 ```
 ##
-* **`9. ponto de restauração:`**
+* **`9.Ponto de restauração:`**
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/ponto%20de%20restaura%C3%A7%C3%A3o.lua.txt"))()
+
+```
+##
+* **`10.Linha do tempo:`**
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/LORDths123/script-delta/refs/heads/main/scripts/linha%20do%20tempo"))()
 
 ```
 ##
