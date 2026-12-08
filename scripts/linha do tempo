@@ -1,0 +1,821 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+local env = (typeof(getgenv) == "function" and getgenv()) or _G
+if env.__THS_LIVE_JUMP_ARC_STOP then
+	pcall(env.__THS_LIVE_JUMP_ARC_STOP)
+end
+
+local TRAIL_STYLES = {
+	"Passos MM2",
+	"Linha Solida",
+	"Pontilhado",
+}
+
+local LOCAL_TRAIL_COLOR = Color3.fromRGB(235, 165, 255)
+
+local CONFIG = {
+	Version = "1.0",
+	Enabled = true,
+	WhiteAuraEnabled = true,
+	OnlyLocalPlayer = false,
+	StyleIndex = 1,
+	StepStride = 1.85,
+	LineMinDist = 0.35,
+	DotMinDist = 0.75,
+	AirStepMinDist = 0.35,
+	FootSideOffset = 0.42,
+	TickInterval = 0.02,
+	FloorRayDist = 42.0,
+	YOffset = -2.05,
+}
+
+local DISTINCT_NEON_COLORS = {
+	Color3.fromRGB(255, 45, 85),
+	Color3.fromRGB(0, 255, 220),
+	Color3.fromRGB(255, 230, 0),
+	Color3.fromRGB(145, 75, 255),
+	Color3.fromRGB(45, 255, 95),
+	Color3.fromRGB(255, 125, 20),
+	Color3.fromRGB(30, 145, 255),
+	Color3.fromRGB(255, 55, 185),
+	Color3.fromRGB(165, 255, 30),
+	Color3.fromRGB(0, 205, 255),
+	Color3.fromRGB(255, 80, 140),
+	Color3.fromRGB(115, 255, 195),
+	Color3.fromRGB(255, 185, 45),
+	Color3.fromRGB(110, 95, 255),
+	Color3.fromRGB(235, 255, 110),
+	Color3.fromRGB(255, 55, 45),
+	Color3.fromRGB(55, 255, 155),
+	Color3.fromRGB(205, 85, 255),
+	Color3.fromRGB(255, 150, 75),
+	Color3.fromRGB(65, 195, 255),
+	Color3.fromRGB(255, 105, 220),
+	Color3.fromRGB(195, 255, 65),
+	Color3.fromRGB(255, 95, 95),
+	Color3.fromRGB(40, 235, 255),
+	Color3.fromRGB(175, 125, 255),
+	Color3.fromRGB(255, 210, 85),
+	Color3.fromRGB(80, 255, 120),
+	Color3.fromRGB(255, 70, 175),
+	Color3.fromRGB(95, 165, 255),
+	Color3.fromRGB(220, 255, 145),
+	Color3.fromRGB(255, 105, 55),
+	Color3.fromRGB(60, 255, 235),
+	Color3.fromRGB(155, 80, 255),
+	Color3.fromRGB(255, 240, 125),
+}
+
+local playerStates = {} -- [Player] = state
+local usedColorKeys = {} -- [string] = Player
+local globalConnections = {}
+local guiRoot = nil
+local rootTrailFolder = nil
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.IgnoreWater = true
+
+local function colorToKey(c)
+	local r = math.floor(c.R * 255 + 0.5)
+	local g = math.floor(c.G * 255 + 0.5)
+	local b = math.floor(c.B * 255 + 0.5)
+	return tostring(r) .. "," .. tostring(g) .. "," .. tostring(b)
+end
+
+usedColorKeys[colorToKey(LOCAL_TRAIL_COLOR)] = "LOCAL_RESERVED"
+
+local function acquireUniqueNeonColor(plr)
+	if plr == Players.LocalPlayer then
+		return LOCAL_TRAIL_COLOR, colorToKey(LOCAL_TRAIL_COLOR)
+	end
+	if playerStates[plr] and playerStates[plr].color then
+		return playerStates[plr].color, playerStates[plr].colorKey
+	end
+
+	local startIdx = (math.abs(tonumber(plr.UserId) or 1) % #DISTINCT_NEON_COLORS) + 1
+	for offset = 0, #DISTINCT_NEON_COLORS - 1 do
+		local idx = ((startIdx - 1 + offset) % #DISTINCT_NEON_COLORS) + 1
+		local cand = DISTINCT_NEON_COLORS[idx]
+		local key = colorToKey(cand)
+		if not usedColorKeys[key] then
+			usedColorKeys[key] = plr
+			return cand, key
+		end
+	end
+
+	local step = 0
+	while step < 2048 do
+		local hue = ((step * 0.61803398875) + 0.23) % 1
+		local cand = Color3.fromHSV(hue, 1.0, 1.0)
+		local key = colorToKey(cand)
+		if not usedColorKeys[key] then
+			usedColorKeys[key] = plr
+			return cand, key
+		end
+		step += 1
+	end
+
+	local fallback = Color3.fromHSV((step * 0.05) % 1, 1.0, 1.0)
+	local fKey = colorToKey(fallback) .. "#" .. tostring(plr.UserId)
+	usedColorKeys[fKey] = plr
+	return fallback, fKey
+end
+
+local function releasePlayerColor(state)
+	if state and state.player ~= Players.LocalPlayer and state.colorKey and usedColorKeys[state.colorKey] == state.player then
+		usedColorKeys[state.colorKey] = nil
+	end
+end
+
+local function refreshRayFilter()
+	local list = {}
+	for plr in pairs(playerStates) do
+		if plr.Character then
+			table.insert(list, plr.Character)
+		end
+	end
+	if rootTrailFolder then
+		table.insert(list, rootTrailFolder)
+	end
+	rayParams.FilterDescendantsInstances = list
+end
+
+local function ensureRootFolder()
+	if rootTrailFolder and rootTrailFolder.Parent then
+		return rootTrailFolder
+	end
+	local old = workspace:FindFirstChild("THS_LiveJumpArc_Trails")
+	if old then
+		old:Destroy()
+	end
+	local f = Instance.new("Folder")
+	f.Name = "THS_LiveJumpArc_Trails"
+	f.Parent = workspace
+	rootTrailFolder = f
+	refreshRayFilter()
+	return f
+end
+
+local function clearWhiteAura(state)
+	if state and state.aura then
+		state.aura:Destroy()
+		state.aura = nil
+	end
+end
+
+local function syncWhiteAura(state)
+	if not state then
+		return
+	end
+	local localPlr = Players.LocalPlayer
+	local active = CONFIG.Enabled
+		and CONFIG.WhiteAuraEnabled
+		and (state.player ~= localPlr)
+		and (not CONFIG.OnlyLocalPlayer)
+		and (state.player.Parent == Players)
+		and state.alive
+		and (state.char ~= nil)
+		and (state.char.Parent ~= nil)
+		and (state.root ~= nil)
+		and (state.root.Parent ~= nil)
+
+	if not active then
+		clearWhiteAura(state)
+		return
+	end
+
+	local hl = state.aura
+	if not hl or not hl.Parent then
+		hl = Instance.new("Highlight")
+		hl.Name = "WhiteAuraEsp_" .. tostring(state.player.UserId)
+		hl.Adornee = state.char
+		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		hl.FillColor = Color3.new(1, 1, 1)
+		hl.FillTransparency = 1
+		hl.OutlineColor = Color3.new(1, 1, 1)
+		hl.OutlineTransparency = 0
+		hl.Parent = ensureRootFolder()
+		state.aura = hl
+	else
+		hl.Adornee = state.char
+		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		hl.FillColor = Color3.new(1, 1, 1)
+		hl.FillTransparency = 1
+		hl.OutlineColor = Color3.new(1, 1, 1)
+		hl.OutlineTransparency = 0
+	end
+end
+
+local function clearPlayerTrails(state)
+	if not state then
+		return
+	end
+	if state.folder then
+		state.folder:Destroy()
+		state.folder = nil
+	end
+	state.lastGroundAnchor = nil
+	state.lastAirPoint = nil
+	state.inJumpCycle = false
+	state.isLeftFoot = true
+end
+
+local function disconnectPlayerCharConns(state)
+	if not state or not state.charConns then
+		return
+	end
+	for _, c in ipairs(state.charConns) do
+		c:Disconnect()
+	end
+	table.clear(state.charConns)
+end
+
+local function styleNeonPart(part, color)
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Transparency = 0
+end
+
+local function ensurePlayerFolder(state)
+	local rootFolder = ensureRootFolder()
+	if not rootFolder then
+		return nil
+	end
+	if not state.folder or not state.folder.Parent then
+		local f = Instance.new("Folder")
+		f.Name = "Trail_" .. tostring(state.player.UserId)
+		f.Parent = rootFolder
+		state.folder = f
+	end
+	return state.folder
+end
+
+local function probeFloorBelow(worldPos)
+	refreshRayFilter()
+	local origin = worldPos + Vector3.new(0, 1.5, 0)
+	local hit = workspace:Raycast(origin, Vector3.new(0, -CONFIG.FloorRayDist, 0), rayParams)
+	if hit and hit.Position then
+		return hit.Position, hit.Normal, true
+	end
+	return nil, Vector3.yAxis, false
+end
+
+local function spawnFootprintAtPoint(state, root, worldPos, moveDir, floorNormal)
+	local folder = ensurePlayerFolder(state)
+	if not folder then
+		return
+	end
+
+	local isLeft = state.isLeftFoot
+	state.isLeftFoot = not state.isLeftFoot
+
+	local up = floorNormal.Unit
+	local forward = moveDir - up * moveDir:Dot(up)
+	if forward.Magnitude < 0.01 then
+		local look = root.CFrame.LookVector
+		forward = look - up * look:Dot(up)
+		if forward.Magnitude < 0.01 then
+			forward = Vector3.zAxis
+		else
+			forward = forward.Unit
+		end
+	else
+		forward = forward.Unit
+	end
+
+	local right = forward:Cross(up)
+	if right.Magnitude < 0.01 then
+		right = Vector3.xAxis
+	else
+		right = right.Unit
+	end
+
+	local pos = worldPos + (up * 0.035) + (right * (CONFIG.FootSideOffset * (if isLeft then -1 else 1)))
+	local baseCf = CFrame.fromMatrix(pos, right, up, -forward)
+
+	local sole = Instance.new("Part")
+	sole.Name = "MM2_Sole"
+	sole.Shape = Enum.PartType.Cylinder
+	styleNeonPart(sole, state.color)
+	sole.Size = Vector3.new(0.05, 0.44, 0.64)
+	sole.CFrame = baseCf * CFrame.new(0, 0, -0.16) * CFrame.Angles(0, 0, math.rad(90))
+	sole.Parent = folder
+
+	local heel = Instance.new("Part")
+	heel.Name = "MM2_Heel"
+	heel.Shape = Enum.PartType.Cylinder
+	styleNeonPart(heel, state.color)
+	heel.Size = Vector3.new(0.05, 0.34, 0.34)
+	heel.CFrame = baseCf * CFrame.new(0, 0, 0.32) * CFrame.Angles(0, 0, math.rad(90))
+	heel.Parent = folder
+end
+
+local function spawnSolidSegment(state, posA, posB, thickness)
+	local delta = posB - posA
+	local dist = delta.Magnitude
+	if dist < 0.04 then
+		return
+	end
+	local folder = ensurePlayerFolder(state)
+	if not folder then
+		return
+	end
+	local seg = Instance.new("Part")
+	seg.Name = "Trail_LineSeg"
+	styleNeonPart(seg, state.color)
+	local t = thickness or 0.24
+	seg.Size = Vector3.new(t, t * 0.75, dist + 0.03)
+	local mid = (posA + posB) * 0.5
+	seg.CFrame = CFrame.lookAt(mid, mid + delta.Unit)
+	seg.Parent = folder
+end
+
+local function spawnDotAt(state, pos)
+	local folder = ensurePlayerFolder(state)
+	if not folder then
+		return
+	end
+	local dot = Instance.new("Part")
+	dot.Name = "Trail_Dot"
+	dot.Shape = Enum.PartType.Ball
+	styleNeonPart(dot, state.color)
+	dot.Size = Vector3.new(0.42, 0.42, 0.42)
+	dot.CFrame = CFrame.new(pos)
+	dot.Parent = folder
+end
+
+local function emitGroundSpan(state, root, posA, posB, floorPosB, floorNormalB)
+	local styleName = TRAIL_STYLES[CONFIG.StyleIndex] or "Passos MM2"
+	local delta = posB - posA
+	local dist = delta.Magnitude
+	if dist < 0.04 then
+		return
+	end
+	local dirUnit = delta.Unit
+
+	if styleName == "Passos MM2" then
+		local fPos = floorPosB or (posB + Vector3.new(0, CONFIG.YOffset, 0))
+		local fNorm = floorNormalB or Vector3.yAxis
+		spawnFootprintAtPoint(state, root, fPos, dirUnit, fNorm)
+		return
+	end
+
+	if styleName == "Pontilhado" then
+		local steps = math.max(1, math.floor(dist / CONFIG.DotMinDist))
+		for i = 1, steps do
+			local alpha = i / steps
+			spawnDotAt(state, posA:Lerp(posB, alpha))
+		end
+		return
+	end
+
+	spawnSolidSegment(state, posA, posB, 0.28)
+end
+
+-- Desenha ao vivo cada trecho do pulo/queda no estilo selecionado enquanto o personagem esta no ar
+local function emitLiveAirSpan(state, posA, posB)
+	local styleName = TRAIL_STYLES[CONFIG.StyleIndex] or "Passos MM2"
+	local delta = posB - posA
+	local dist = delta.Magnitude
+	if dist < 0.04 then
+		return
+	end
+
+	if styleName == "Pontilhado" then
+		local steps = math.max(1, math.floor(dist / CONFIG.DotMinDist))
+		for i = 1, steps do
+			local alpha = i / steps
+			spawnDotAt(state, posA:Lerp(posB, alpha))
+		end
+		return
+	end
+
+	-- Tanto em "Passos MM2" quanto em "Linha Solida", o trajeto do pulo/queda segue continuo ao vivo
+	spawnSolidSegment(state, posA, posB, if styleName == "Passos MM2" then 0.20 else 0.28)
+end
+
+local function isGroundedNow(root, hum)
+	local st = hum:GetState()
+	local floorPos, floorNormal, foundFloor = probeFloorBelow(root.Position)
+	if not foundFloor or not floorPos then
+		return false, nil, Vector3.yAxis
+	end
+	local heightAboveFloor = root.Position.Y - floorPos.Y
+	local onGroundByState = (hum.FloorMaterial ~= Enum.Material.Air)
+		and (st ~= Enum.HumanoidStateType.Freefall)
+		and (st ~= Enum.HumanoidStateType.Jumping)
+	local closeToFloor = (heightAboveFloor <= ((hum.HipHeight > 0 and hum.HipHeight + 1.35) or 3.35))
+		and (math.abs(root.AssemblyLinearVelocity.Y) <= 4.0)
+
+	if onGroundByState or closeToFloor then
+		return true, floorPos, floorNormal
+	end
+	return false, floorPos, floorNormal
+end
+
+local function resetAllTrailsKeepAlive()
+	for plr, state in pairs(playerStates) do
+		clearPlayerTrails(state)
+		if plr.Parent == Players and state.alive and state.root and state.root.Parent then
+			state.lastGroundAnchor = state.root.Position
+		end
+		syncWhiteAura(state)
+	end
+end
+
+local function bindCharacter(state, char)
+	disconnectPlayerCharConns(state)
+	clearPlayerTrails(state)
+	clearWhiteAura(state)
+	state.alive = false
+	state.char = nil
+	state.root = nil
+
+	if not char then
+		return
+	end
+
+	local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 6)
+	local root = char:FindFirstChild("HumanoidRootPart") or char:WaitForChild("HumanoidRootPart", 6)
+
+	if not hum or not hum:IsA("Humanoid") or not root or not root:IsA("BasePart") then
+		return
+	end
+	if hum.Health <= 0 then
+		clearPlayerTrails(state)
+		clearWhiteAura(state)
+		return
+	end
+
+	state.char = char
+	state.root = root
+	state.alive = true
+	state.lastGroundAnchor = root.Position
+	state.lastAirPoint = nil
+	state.inJumpCycle = false
+	state.isLeftFoot = true
+	refreshRayFilter()
+	syncWhiteAura(state)
+
+	table.insert(state.charConns, hum.Died:Connect(function()
+		state.alive = false
+		state.char = nil
+		state.root = nil
+		clearPlayerTrails(state)
+		clearWhiteAura(state)
+	end))
+
+	table.insert(state.charConns, char.AncestryChanged:Connect(function(_, parent)
+		if not parent then
+			state.alive = false
+			state.char = nil
+			state.root = nil
+			clearPlayerTrails(state)
+			clearWhiteAura(state)
+		end
+	end))
+end
+
+local function trackPlayer(plr)
+	if not plr or playerStates[plr] then
+		return
+	end
+
+	local uniqueColor, colorKey = acquireUniqueNeonColor(plr)
+	local state = {
+		player = plr,
+		color = uniqueColor,
+		colorKey = colorKey,
+		folder = nil,
+		aura = nil,
+		charConns = {},
+		playerConns = {},
+		char = nil,
+		root = nil,
+		alive = false,
+		lastGroundAnchor = nil,
+		lastAirPoint = nil,
+		inJumpCycle = false,
+		isLeftFoot = true,
+	}
+	playerStates[plr] = state
+
+	if plr.Character then
+		task.spawn(bindCharacter, state, plr.Character)
+	end
+
+	table.insert(state.playerConns, plr.CharacterAdded:Connect(function(char)
+		clearPlayerTrails(state)
+		clearWhiteAura(state)
+		task.spawn(bindCharacter, state, char)
+	end))
+
+	table.insert(state.playerConns, plr.CharacterRemoving:Connect(function()
+		state.alive = false
+		state.char = nil
+		state.root = nil
+		clearPlayerTrails(state)
+		clearWhiteAura(state)
+	end))
+end
+
+local function untrackPlayer(plr)
+	local state = playerStates[plr]
+	if not state then
+		return
+	end
+	playerStates[plr] = nil
+	disconnectPlayerCharConns(state)
+	for _, c in ipairs(state.playerConns) do
+		c:Disconnect()
+	end
+	table.clear(state.playerConns)
+	clearPlayerTrails(state)
+	clearWhiteAura(state)
+	releasePlayerColor(state)
+end
+
+local function clearAllTrails()
+	for _, state in pairs(playerStates) do
+		clearPlayerTrails(state)
+		clearWhiteAura(state)
+	end
+	if rootTrailFolder then
+		rootTrailFolder:Destroy()
+		rootTrailFolder = nil
+	end
+end
+
+local function setEnabled(val)
+	CONFIG.Enabled = if val then true else false
+	if not CONFIG.Enabled then
+		clearAllTrails()
+	else
+		for plr, state in pairs(playerStates) do
+			if plr.Character and state.root and state.root.Parent and state.alive then
+				state.lastGroundAnchor = state.root.Position
+			end
+			syncWhiteAura(state)
+		end
+	end
+end
+
+local function cleanupAll()
+	CONFIG.Enabled = false
+	for _, c in ipairs(globalConnections) do
+		c:Disconnect()
+	end
+	table.clear(globalConnections)
+
+	local toRemove = {}
+	for plr in pairs(playerStates) do
+		table.insert(toRemove, plr)
+	end
+	for _, plr in ipairs(toRemove) do
+		untrackPlayer(plr)
+	end
+
+	table.clear(usedColorKeys)
+	usedColorKeys[colorToKey(LOCAL_TRAIL_COLOR)] = "LOCAL_RESERVED"
+	clearAllTrails()
+
+	if guiRoot then
+		guiRoot:Destroy()
+		guiRoot = nil
+	end
+end
+
+env.__THS_LIVE_JUMP_ARC_STOP = cleanupAll
+
+for _, plr in ipairs(Players:GetPlayers()) do
+	trackPlayer(plr)
+end
+
+table.insert(globalConnections, Players.PlayerAdded:Connect(trackPlayer))
+table.insert(globalConnections, Players.PlayerRemoving:Connect(untrackPlayer))
+
+local function buildPatchUi()
+	local localPlr = Players.LocalPlayer
+	local parentGui = if localPlr then localPlr:FindFirstChildOfClass("PlayerGui") else nil
+	if not parentGui then
+		pcall(function()
+			parentGui = CoreGui
+		end)
+	end
+	if not parentGui then
+		return
+	end
+
+	local old = parentGui:FindFirstChild("THS_LiveJumpArcUi")
+	if old then
+		old:Destroy()
+	end
+
+	local sg = Instance.new("ScreenGui")
+	sg.Name = "THS_LiveJumpArcUi"
+	sg.ResetOnSpawn = false
+	sg.DisplayOrder = 999
+	sg.Parent = parentGui
+	guiRoot = sg
+
+	local panel = Instance.new("Frame")
+	panel.Size = UDim2.fromOffset(184, 182)
+	panel.Position = UDim2.new(1, -194, 0, 14)
+	panel.BackgroundColor3 = Color3.fromRGB(14, 17, 25)
+	panel.BorderSizePixel = 0
+	panel.Active = true
+	panel.Draggable = true
+	panel.Parent = sg
+
+	local top = Instance.new("Frame")
+	top.Size = UDim2.new(1, -8, 0, 22)
+	top.Position = UDim2.fromOffset(4, 4)
+	top.BackgroundColor3 = Color3.fromRGB(24, 29, 42)
+	top.BorderSizePixel = 0
+	top.Parent = panel
+
+	local lblVer = Instance.new("TextLabel")
+	lblVer.Size = UDim2.new(1, -26, 1, 0)
+	lblVer.Position = UDim2.fromOffset(6, 0)
+	lblVer.BackgroundTransparency = 1
+	lblVer.TextXAlignment = Enum.TextXAlignment.Left
+	lblVer.TextColor3 = Color3.new(1, 1, 1)
+	lblVer.TextSize = 10
+	lblVer.Font = Enum.Font.GothamBold
+	lblVer.Text = "NEON TRAIL | PATCH 1.0"
+	lblVer.Parent = top
+
+	local btnMin = Instance.new("TextButton")
+	btnMin.Size = UDim2.fromOffset(18, 16)
+	btnMin.Position = UDim2.new(1, -20, 0.5, -8)
+	btnMin.BackgroundColor3 = Color3.fromRGB(42, 50, 70)
+	btnMin.BorderSizePixel = 0
+	btnMin.TextColor3 = Color3.new(1, 1, 1)
+	btnMin.TextSize = 11
+	btnMin.Font = Enum.Font.GothamBold
+	btnMin.Text = "-"
+	btnMin.Parent = top
+
+	local body = Instance.new("Frame")
+	body.Size = UDim2.new(1, -8, 1, -30)
+	body.Position = UDim2.fromOffset(4, 28)
+	body.BackgroundTransparency = 1
+	body.Parent = panel
+
+	local function makeBtn(txt, y, bg)
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(1, 0, 0, 26)
+		b.Position = UDim2.fromOffset(0, y)
+		b.BackgroundColor3 = bg
+		b.BorderSizePixel = 0
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.TextSize = 10
+		b.Font = Enum.Font.GothamBold
+		b.Text = txt
+		b.Parent = body
+		return b
+	end
+
+	local btnToggle = makeBtn("Trilhas: ON", 0, Color3.fromRGB(34, 122, 74))
+	local btnStyle = makeBtn("Tipo: " .. TRAIL_STYLES[CONFIG.StyleIndex], 30, Color3.fromRGB(34, 68, 118))
+	local btnAura = makeBtn("ESP Aura: ON", 60, Color3.fromRGB(110, 42, 92))
+	local btnScope = makeBtn("Alvo: Todos", 90, Color3.fromRGB(68, 48, 118))
+	local btnClear = makeBtn("Limpar Trilhas", 120, Color3.fromRGB(130, 46, 56))
+
+	local function bindTap(btn, fn)
+		local lastTap = 0
+		local function run()
+			local now = os.clock()
+			if now - lastTap < 0.12 then
+				return
+			end
+			lastTap = now
+			fn()
+		end
+		table.insert(globalConnections, btn.MouseButton1Click:Connect(run))
+		table.insert(globalConnections, btn.Activated:Connect(run))
+	end
+
+	local minimized = false
+	bindTap(btnMin, function()
+		minimized = not minimized
+		body.Visible = not minimized
+		btnMin.Text = if minimized then "+" else "-"
+		panel.Size = if minimized then UDim2.fromOffset(184, 30) else UDim2.fromOffset(184, 182)
+	end)
+
+	bindTap(btnToggle, function()
+		setEnabled(not CONFIG.Enabled)
+		btnToggle.Text = if CONFIG.Enabled then "Trilhas: ON" else "Trilhas: OFF"
+		btnToggle.BackgroundColor3 = if CONFIG.Enabled then Color3.fromRGB(34, 122, 74) else Color3.fromRGB(145, 38, 52)
+	end)
+
+	bindTap(btnStyle, function()
+		CONFIG.StyleIndex += 1
+		if CONFIG.StyleIndex > #TRAIL_STYLES then
+			CONFIG.StyleIndex = 1
+		end
+		btnStyle.Text = "Tipo: " .. TRAIL_STYLES[CONFIG.StyleIndex]
+		resetAllTrailsKeepAlive()
+	end)
+
+	bindTap(btnAura, function()
+		CONFIG.WhiteAuraEnabled = not CONFIG.WhiteAuraEnabled
+		btnAura.Text = if CONFIG.WhiteAuraEnabled then "ESP Aura: ON" else "ESP Aura: OFF"
+		for _, state in pairs(playerStates) do
+			syncWhiteAura(state)
+		end
+	end)
+
+	bindTap(btnScope, function()
+		CONFIG.OnlyLocalPlayer = not CONFIG.OnlyLocalPlayer
+		btnScope.Text = if CONFIG.OnlyLocalPlayer then "Alvo: So Eu" else "Alvo: Todos"
+		for _, state in pairs(playerStates) do
+			if CONFIG.OnlyLocalPlayer and state.player ~= localPlr then
+				clearPlayerTrails(state)
+			end
+			syncWhiteAura(state)
+		end
+	end)
+
+	bindTap(btnClear, function()
+		resetAllTrailsKeepAlive()
+	end)
+end
+
+buildPatchUi()
+
+local lastTick = 0
+table.insert(globalConnections, RunService.Heartbeat:Connect(function()
+	if not CONFIG.Enabled then
+		return
+	end
+	local now = os.clock()
+	if now - lastTick < CONFIG.TickInterval then
+		return
+	end
+	lastTick = now
+
+	local localPlr = Players.LocalPlayer
+	for plr, state in pairs(playerStates) do
+		if CONFIG.OnlyLocalPlayer and plr ~= localPlr then
+			clearPlayerTrails(state)
+			clearWhiteAura(state)
+			continue
+		end
+		if plr.Parent == Players and state.alive and state.char and state.char.Parent and state.root and state.root.Parent then
+			local hum = state.char:FindFirstChildOfClass("Humanoid")
+			if hum and hum.Health > 0 then
+				syncWhiteAura(state)
+
+				local pos = state.root.Position
+				if not state.lastGroundAnchor then
+					state.lastGroundAnchor = pos
+				end
+
+				local grounded, floorPos, floorNormal = isGroundedNow(state.root, hum)
+				if not grounded then
+					if not state.inJumpCycle then
+						state.inJumpCycle = true
+						local startFloor, _, okFloor = probeFloorBelow(state.lastGroundAnchor)
+						local startPos = if okFloor and startFloor then (startFloor + Vector3.new(0, 0.12, 0)) else state.lastGroundAnchor
+						emitLiveAirSpan(state, startPos, pos)
+						state.lastAirPoint = pos
+					else
+						local prevAir = state.lastAirPoint or pos
+						if (pos - prevAir).Magnitude >= CONFIG.AirStepMinDist then
+							emitLiveAirSpan(state, prevAir, pos)
+							state.lastAirPoint = pos
+						end
+					end
+				else
+					if state.inJumpCycle then
+						local prevAir = state.lastAirPoint
+						local landPos = if floorPos then (floorPos + Vector3.new(0, 0.12, 0)) else pos
+						if prevAir then
+							emitLiveAirSpan(state, prevAir, landPos)
+						end
+						state.inJumpCycle = false
+						state.lastAirPoint = nil
+						state.lastGroundAnchor = pos
+					else
+						local delta = pos - state.lastGroundAnchor
+						local threshold = if TRAIL_STYLES[CONFIG.StyleIndex] == "Passos MM2" then CONFIG.StepStride else CONFIG.LineMinDist
+						if delta.Magnitude >= threshold then
+							emitGroundSpan(state, state.root, state.lastGroundAnchor, pos, floorPos, floorNormal)
+							state.lastGroundAnchor = pos
+						end
+					end
+				end
+			end
+		end
+	end
+end))
